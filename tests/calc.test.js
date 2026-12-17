@@ -54,3 +54,67 @@ test('bonificação diluída no produto igual', () => {
   assert.strictEqual(lv.q, 149);
   assert.strictEqual(r2(lv.cUn), 2.72);
 });
+
+// ---------------------------------------------------------------------------
+// Casos pequenos, conferidos à mão, para os caminhos que a nota de validação
+// não exercita (Lucro Presumido, margem bruta, frete/desconto/IPI, compra
+// interestadual e avisos). Um item de R$ 100,00 com ICMS de 18% destacado.
+const item = o => ({ id: 'i1', xProd: 'PRODUTO TESTE', cfop: '5102', cstIcms: '000', q: 8, vProd: 100, pICMS: 18, vICMS: 18,
+  pisCst: '01', pcVenda: true, pcCredito: true, icmsVenda: 18, margem: '', precoManual: '', ...o });
+
+test('Lucro Presumido: sem crédito de PIS/COFINS, IRPJ/CSLL pela presunção sobre a receita', () => {
+  const R = Calc.precificar([item()], { ...CFG, regime: 'pres' });
+  const l = R.linhas[0];
+  assert.strictEqual(r2(R.tot.custo), 82);      // 100,00 - 18,00 de ICMS; sem crédito de PIS/COFINS
+  assert.strictEqual(l.preco, 12.81);            // 10,25 x 1,25 = 12,8125
+  assert.strictEqual(r2(R.tot.receita), 102.48); // 8 x 12,81
+  assert.strictEqual(r2(R.tot.trib), 21.51);     // ICMS 18% + PIS/COFINS 3,65% sobre o preço sem ICMS
+  assert.strictEqual(r2(R.tot.ir), 3.16);        // 3,08% da receita (8% x 25% + 12% x 9%)
+  assert.strictEqual(r2(R.tot.ll), -4.19);
+  assert.strictEqual(R.tot.prejuizo, 1);
+});
+
+test('Lucro Real, margem bruta sobre o preço: crédito de PIS/COFINS sem o ICMS na base', () => {
+  const R = Calc.precificar([item()], { ...CFG, tipo: 'margem' });
+  assert.strictEqual(r2(R.tot.custo), 74.42);    // 100,00 - 18,00 - (1,35 + 6,23) sobre a base de 82,00
+  assert.strictEqual(R.linhas[0].preco, 12.4);   // 9,3025 / 0,75
+  assert.strictEqual(r2(R.tot.ir), 0);           // prejuízo: sem IRPJ/CSLL
+  assert.strictEqual(r2(R.tot.ll), -0.6);
+});
+
+test('custo com desconto, frete e IPI', () => {
+  const it = item({ q: 1, vDesc: 10, vFrete: 5, vIPI: 4, vICMS: 17.1 });
+  const pres = Calc.precificar([it], { ...CFG, regime: 'pres' });
+  assert.strictEqual(r2(pres.tot.pago), 99);     // 100 - 10 + 5 + 4
+  assert.strictEqual(r2(pres.tot.custo), 81.9);  // 99,00 - 17,10 de ICMS
+  const real = Calc.precificar([it], CFG);
+  assert.strictEqual(r2(real.tot.custo), 74.33); // 81,90 - (1,35 + 6,22) sobre a base de 81,90
+});
+
+test('compra interestadual: ICMS na venda fica em branco até o usuário informar', () => {
+  const det = (n, grupo, uf) => `<det nItem="${n}"><prod><cProd>P${n}</cProd><cEAN>SEM GTIN</cEAN><xProd>PRODUTO ${n}</xProd><NCM>39241000</NCM><CFOP>${uf}</CFOP><uCom>UN</uCom><qCom>10</qCom><vProd>100</vProd></prod><imposto><ICMS>${grupo}</ICMS><PIS><PISAliq><CST>01</CST></PISAliq></PIS></imposto></det>`;
+  const x = `<?xml version="1.0"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe2"><ide><nNF>000002</nNF><dhEmi>2026-12-17T10:00:00-03:00</dhEmi></ide><emit><xNome>FORNECEDOR</xNome><enderEmit><UF>BA</UF></enderEmit></emit><dest><xNome>CLIENTE</xNome><enderDest><UF>SE</UF></enderDest></dest>`
+    + det(1, '<ICMS00><orig>0</orig><CST>00</CST><vBC>100</vBC><pICMS>7</pICMS><vICMS>7</vICMS></ICMS00>', '6102')
+    + det(2, '<ICMS60><orig>0</orig><CST>60</CST></ICMS60>', '6405')
+    + '<total><ICMSTot><vNF>200</vNF></ICMSTot></total></infNFe></NFe></nfeProc>';
+  const d = Calc.lerXml(new DOMParser().parseFromString(x, 'text/xml'));
+  assert.strictEqual(d.itens[0].icmsVenda, null); // tributado, de outro estado: o usuário informa a alíquota interna
+  assert.strictEqual(d.itens[1].icmsVenda, 0);    // com ST: sem ICMS na venda
+  let R = Calc.precificar(d.itens, CFG);
+  assert.strictEqual(R.tot.pendentes, 1);
+  assert.strictEqual(R.linhas[0].preco, null);
+  assert.match(R.linhas[0].aviso, /Informe a alíquota de ICMS/);
+  d.itens[0].icmsVenda = 19;
+  R = Calc.precificar(d.itens, CFG);
+  assert.strictEqual(R.tot.pendentes, 0);
+});
+
+test('margem impossível gera aviso em vez de linha em branco', () => {
+  const m = Calc.precificar([item()], { ...CFG, tipo: 'margem', margem: 100 });
+  assert.strictEqual(m.linhas[0].preco, null);
+  assert.match(m.linhas[0].aviso, /100%/);
+  assert.strictEqual(m.tot.pendentes, 1);
+  const d = Calc.precificar([item()], { ...CFG, tipo: 'divisor', margem: 90 });
+  assert.strictEqual(d.linhas[0].preco, null);
+  assert.match(d.linhas[0].aviso, /passam de 100%/);
+});

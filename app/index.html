@@ -68,6 +68,7 @@ header p{margin:6px 0 0;color:#dfe8f7;max-width:60ch}
 .kpi strong{display:block;font-size:clamp(20px,2.6vw,28px);font-weight:800;color:var(--tit);line-height:1.2}
 .kpi.dark{background:#052460}.kpi.dark span{color:#CAF1CE}.kpi.dark strong{color:#8AE57C}
 .kpi.neg strong{color:var(--alerta)}
+.kpi.dark.neg strong{color:#ff8f85} /* vermelho claro: o escuro não se lê no fundo azul-marinho */
 </style>
 <section class="w kpis" id="kpis"></section>
 
@@ -264,7 +265,7 @@ function calcular() {
   }).join('') || '<tr><td colspan="10">Nenhum produto. Importe um XML ou inclua um item manual.</td></tr>';
   $('tRes').tFoot.innerHTML = R.linhas.length ? `<tr><td>Total</td><td></td><td>${brl(t.custo)}</td><td>${brl(t.receita)}</td><td colspan="2">${brl(t.trib)}</td><td>${brl(t.ir)}</td><td></td><td${t.ll < 0 ? ' class="neg"' : ''}>${brl(t.ll)}</td><td>${t.receita ? pct(t.ll / t.receita * 100) : ''}</td></tr>` : '';
   $('resNota').textContent = !R.linhas.length ? '' : (real ? 'IRPJ/CSLL por item sobre o lucro do item; no total, sobre o lucro somado (o prejuízo de um item abate o lucro dos outros). ' : 'IRPJ/CSLL pela presunção sobre a receita. ') +
-    `Valor pago ao fornecedor (sem bonificação): R$ ${brl(t.pago)}.` + (t.pendentes ? ` ${t.pendentes} item(ns) sem alíquota de ICMS na venda ficaram fora do total.` : '');
+    `Valor pago ao fornecedor (sem bonificação): R$ ${brl(t.pago)}.` + (t.pendentes ? ` ${t.pendentes} item(ns) sem preço calculado ficaram fora do total: veja o aviso em vermelho na linha.` : '');
   S.R = R;
 }
 

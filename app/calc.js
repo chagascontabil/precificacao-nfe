@@ -89,7 +89,7 @@
       let preco = null, aviso = '';
       if (icms == null) aviso = 'Informe a alíquota de ICMS na venda';
       else if (cfg.tipo === 'markup') preco = cBase * (1 + m);
-      else if (cfg.tipo === 'margem') preco = m < 1 ? cBase / (1 - m) : null;
+      else if (cfg.tipo === 'margem') { preco = m < 1 ? cBase / (1 - m) : null; if (m >= 1) aviso = 'Margem de 100% ou mais: não existe preço que atenda'; }
       else { const d = 1 - icms - pc * (1 - icms) - irPres - m; preco = d > 0 ? cBase / d : null; if (d <= 0) aviso = 'Tributos + margem passam de 100%'; }
       if (preco != null) preco = r2(preco);
       if (it.precoManual !== '' && it.precoManual != null && num(it.precoManual) > 0) preco = num(it.precoManual);

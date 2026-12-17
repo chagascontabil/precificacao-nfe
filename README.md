@@ -82,7 +82,18 @@ Caso de referência: NF-e de compra de 16/12/2026, Lucro Real, conferida manualm
 | Markup divisor 25%: óleo abacate | R$ 20,23, margem 25% antes do IR | ok |
 | Bonificação diluída LV8PG7 | 149 un a R$ 2,72 | ok |
 
+Além da nota de referência, os testes têm casos pequenos conferidos à mão (um item de R$ 100,00 com ICMS de 18%) para o que ela não exercita: Lucro Presumido, margem bruta sobre o preço, desconto/frete/IPI no custo, compra interestadual e avisos de margem impossível.
+
+## Pendências fiscais para confirmar
+
+Pontos encontrados na conferência de 17/12/2026. **Nada foi alterado no cálculo**: aguardam decisão do responsável técnico.
+
+1. **CST 10 e 70 (ST com ICMS próprio destacado).** A tela e este README dizem que item com ST não gera crédito de ICMS, mas o cálculo toma o crédito do ICMS próprio destacado nesses dois CST (e não cobra ICMS na venda). Exemplo: item de R$ 100,00 + R$ 12,00 de ST, com R$ 18,00 de ICMS próprio, sai com custo de R$ 94,00 em vez de R$ 112,00. A nota de validação só tem CST 60 e 00, então esse caminho nunca foi conferido.
+2. **Fornecedor do Simples Nacional (CSOSN 101, 102, 103, 300, 400, 900).** A nota não traz alíquota de ICMS; em compra dentro do estado o sistema sugere **0% de ICMS na venda**, o que pode subestimar o imposto. O crédito permitido no CSOSN 101/201 (`vCredICMSSN`) não é lido do XML.
+
 ## Limitações conhecidas
+
+- Desconto, frete, seguro, outras despesas e FCP-ST vêm do XML e entram no custo, mas não aparecem na tabela "Itens da nota" (não dá para conferir nem editar na tela).
 
 - Simples Nacional não está coberto.
 - Uma nota por vez; não há cadastro de empresas. O histórico existe, mas é local (só no navegador de quem salvou), sem login e sem cópia de segurança.
