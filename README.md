@@ -11,6 +11,7 @@ Versão atual: protótipo de uma página só (HTML + JavaScript puro), sem servi
 | `app/index.html` | Tela: importação do XML, parâmetros, resultado e itens editáveis |
 | `app/calc.js` | Regras de cálculo (funções puras, sem tela). **É o coração do sistema.** |
 | `app/logo.png` | Logomarca negativa (fundo azul-marinho) |
+| `.github/workflows/pages.yml` | Publicação automática no GitHub Pages (testa antes de publicar) |
 | `tests/calc.test.js` | Testes automáticos com a NF-e de validação (caso conferido à mão) |
 | `tests/nfe-exemplo.xml` | XML de teste montado a partir do DANFE, anonimizado: sem fornecedor, sem cliente e com número de nota fictício (000001). Os valores são os da nota conferida. |
 
@@ -23,6 +24,15 @@ npm start        # abre o app em http://localhost:8080
 ```
 
 Ou abra `app/index.html` direto no navegador.
+
+## Site publicado
+
+Endereço: https://chagascontabil.github.io/precificacao-nfe/
+
+- A publicação é automática: a cada envio (push) para a branch `main`, o GitHub Actions roda `npm test` e **só publica a pasta `app/` se os testes passarem** (`.github/workflows/pages.yml`).
+- Só a pasta `app/` vai para o site. Testes, README e o restante ficam apenas no repositório.
+- O site é público e não tem login. Ele não guarda nada em servidor: o XML é lido no navegador de quem usa.
+- Para acompanhar uma publicação: aba **Actions** do repositório no GitHub.
 
 ## Regras de cálculo
 
