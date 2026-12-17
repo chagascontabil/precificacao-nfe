@@ -255,7 +255,7 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
       <li><b>Custo líquido</b> = valor do item + frete, seguro, outras despesas, IPI e ICMS-ST − desconto − créditos. Bonificação (CFOP x.910) não tem valor pago; se tiver ICMS destacado, o custo fica negativo (é o crédito de ICMS que ela gera).</li>
       <li><b>Crédito de ICMS:</b> ICMS próprio destacado nos CST 00, 20, 51 e 90 (inclusive na bonificação). Item com ST (CST 10, 30, 60, 70 ou CSOSN 201, 202, 203, 500) não gera crédito, mesmo com ICMS próprio destacado, e não tem ICMS na venda: o custo é o valor do produto mais o ICMS-ST. Fornecedor do Simples Nacional: só há crédito quando ele vem destacado na nota (no campo próprio do XML ou nas observações); o valor fica em "Crédito ICMS Simples". O FCP só entra no crédito se marcado.</li>
       <li><b>Crédito de PIS/COFINS</b> (só Lucro Real): 1,65% + 7,6% sobre o valor de aquisição sem o ICMS destacado (Lei 14.592/2023), sem o ICMS-ST e sem o IPI (IN RFB 2.121/2022). O IPI continua fazendo parte do custo. Na importação, é marcado quando o fornecedor tributou (CST 01, 02, 03).</li>
-      <li><b>PIS/COFINS na venda:</b> desmarcado quando o NCM tem alíquota zero pela Lei 10.925/2004, art. 1º (açúcar 1701.14.00 e 1701.99.00, café, óleos vegetais, carnes, peixes, farinha de trigo, manteiga, margarina, papel higiênico e outros definidos só pelo NCM), mesmo que o fornecedor tenha tributado; quando o fornecedor usou CST 04 a 09 (monofásico, alíquota zero, isenção, suspensão); ou, sem esse dado, quando o NCM é de higiene, perfumaria ou farmacêutico (Lei 10.147/2000). Leite, queijos e os casos que dependem de "Ex" da Tipi não são reconhecidos pelo NCM: o sistema avisa ou segue o CST do fornecedor. O crédito da compra segue o CST do fornecedor. Base sem o ICMS da venda (Tema 69 do STF).</li>
+      <li><b>PIS/COFINS na venda:</b> desmarcado quando o NCM tem alíquota zero pela Lei 10.925/2004, art. 1º (açúcar 1701.14.00 e 1701.99.00, café, óleos vegetais, carnes, peixes, farinha de trigo, manteiga, margarina, papel higiênico e outros definidos só pelo NCM), mesmo que o fornecedor tenha tributado; quando o fornecedor usou CST 04 a 09 (monofásico, alíquota zero, isenção, suspensão); ou, sem esse dado, quando o NCM é de higiene, perfumaria ou farmacêutico (Lei 10.147/2000). Leite, queijos e os casos que dependem de "Ex" da Tipi não são reconhecidos pelo NCM: o sistema avisa ou segue o CST do fornecedor. Produto com alíquota zero pelo NCM também fica sem crédito de PIS/COFINS na compra, mesmo que o fornecedor tenha tributado. Base sem o ICMS da venda (Tema 69 do STF).</li>
       <li><b>ICMS na venda:</b> em compra dentro do estado, a mesma alíquota + FCP do fornecedor. Em compra interestadual ou de fornecedor do Simples (a nota não traz a alíquota), o campo fica vazio para ser informado.</li>
       <li><b>IRPJ/CSLL:</b> no Lucro Real, sobre o lucro de cada item (sem imposto quando há prejuízo); no total, sobre o lucro somado. No Presumido, presunção sobre a receita.</li>
       <li><b>IBS/CBS:</b> em 2026 não entram (ano de teste, informativos). <b>O cálculo vale para vendas até 31/12/2026:</b> a partir de 01/01/2027 a CBS substitui o PIS e a COFINS (LC 214/2025) e este sistema ainda não foi atualizado para ela.</li>
@@ -451,11 +451,11 @@ function start() {
     it[f] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : Calc.num(el.value)) : el.value;
     calcular();
   });
-  // NCM digitado ou corrigido: se tiver alíquota zero de PIS/COFINS pela lei, tira o PIS/COFINS da venda
+  // NCM digitado ou corrigido: se tiver alíquota zero de PIS/COFINS pela lei, tira o PIS/COFINS da venda e o crédito da compra
   $('tIt').addEventListener('change', e => {
     const el = e.target, it = S.itens.find(i => i.id === el.dataset.id); if (!it || el.dataset.f !== 'ncm') return;
     const z = Calc.ncmZero(it.ncm);
-    if (z && z.certo && it.pcVenda) { it.pcVenda = false; aviso('NCM com alíquota zero de PIS/COFINS: o sistema desmarcou "PIS/COF venda" deste produto.'); }
+    if (z && z.certo && (it.pcVenda || it.pcCredito)) { it.pcVenda = false; it.pcCredito = false; aviso('NCM com alíquota zero de PIS/COFINS: o sistema desmarcou "PIS/COF venda" e "Crédito PIS/COF" deste produto.'); }
     renderItens(); calcular();
   });
   $('tIt').addEventListener('click', e => {
@@ -484,7 +484,7 @@ function start() {
       carregar(d);
       const nZero = d.itens.filter(i => (Calc.ncmZero(i.ncm) || {}).certo).length;
       msg(`Nota ${d.info.nNF} carregada, com ${d.itens.length} produto(s). Confira o resultado abaixo.`
-        + (nZero ? ` ${nZero} produto(s) sem PIS/COFINS na venda, pela classificação fiscal (NCM).` : '')
+        + (nZero ? ` ${nZero} produto(s) sem PIS/COFINS na venda e sem crédito na compra, pela classificação fiscal (NCM).` : '')
         + (Calc.citaCreditoSimples(d.info.infCpl) && !d.itens.some(i => i.vCredICMSSN > 0) ? ' As observações desta nota citam crédito de ICMS do Simples Nacional: peça ao contador para conferir em "Dados da nota e ajustes por produto".' : ''));
       irPara(document.querySelector('.main'));
     }).catch(err => msg(`Atenção: não consegui ler este arquivo (${String(err.message).replace(/^Arquivo /, '')}). Envie o arquivo XML da nota fiscal de compra.`, true));

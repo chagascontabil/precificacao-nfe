@@ -224,7 +224,22 @@ test('NCM: leitura do XML e alíquota zero de PIS/COFINS pela Lei 10.925/2004', 
   assert.strictEqual(Calc.sugerir({ ncm: '17011300', pisCst: '01', cstIcms: '000' }, uf).pcVenda, true);
   assert.strictEqual(Calc.sugerir({ ncm: '34011190', pisCst: '01', cstIcms: '000' }, uf).pcVenda, true); // condição: só avisa
   // avisos para o contador
-  assert.match(Calc.avisoNcm({ ncm: '17011400', pisCst: '01' }), /NCM 1701\.14\.00 \(açúcar\): alíquota zero.*XXII.*CST 01.*crédito da compra foi mantido/);
+  assert.match(Calc.avisoNcm({ ncm: '17011400', pisCst: '01' }), /NCM 1701\.14\.00 \(açúcar\): alíquota zero.*XXII.*CST 01.*tirou o crédito de PIS\/COFINS da compra/);
+
+  // na leitura do XML: o mesmo item da nota de validação, trocado para açúcar 1701.14.00 (fornecedor com CST 01),
+  // fica sem PIS/COFINS na venda e sem crédito na compra (decisão do responsável técnico em 17/12/2026)
+  const ler = x => Calc.lerXml(new DOMParser().parseFromString(x, 'text/xml')).itens[0];
+  const antes = ler(xml), depois = ler(xml.replace('<NCM>96190000</NCM>', '<NCM>17011400</NCM>'));
+  assert.deepStrictEqual([antes.pisCst, antes.pcVenda, antes.pcCredito], ['01', true, true]);
+  assert.deepStrictEqual([depois.pisCst, depois.pcVenda, depois.pcCredito], ['01', false, false]);
+  assert.strictEqual(r2(Calc.custos(antes, CFG).liquido), 450.84);  // 496,80 - 45,96 de crédito
+  assert.strictEqual(r2(Calc.custos(depois, CFG).liquido), 496.8);  // sem crédito: custo = valor da nota
+  // conferido à mão: R$ 154,00 com R$ 18,48 de ICMS (12%), 20 unidades.
+  // Com crédito de PIS/COFINS: 154 - 18,48 - 12,54 = 122,98. Sem crédito: 154 - 18,48 = 135,52 (R$ 6,78 por unidade)
+  const ac = { id: 'a', xProd: 'ACUCAR', cfop: '6102', cstIcms: '000', q: 20, vProd: 154, pICMS: 12, vICMS: 18.48, pcVenda: false, icmsVenda: 19 };
+  assert.strictEqual(r2(Calc.custos({ ...ac, pcCredito: true }, CFG).liquido), 122.98);
+  assert.strictEqual(r2(Calc.custos({ ...ac, pcCredito: false }, CFG).liquido), 135.52);
+  assert.strictEqual(r2(135.52 / 20), 6.78);
   assert.match(Calc.avisoNcm({ ncm: '34011190', pisCst: '01' }), /pode ter alíquota zero.*não alterou nada/);
   assert.strictEqual(Calc.avisoNcm({ ncm: '17011400', pisCst: '06' }), ''); // fornecedor já informou alíquota zero
   assert.strictEqual(Calc.avisoNcm({ ncm: '17011300', pisCst: '01' }), '');

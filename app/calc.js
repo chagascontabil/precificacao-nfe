@@ -52,7 +52,7 @@
   ];
   const fmtNcm = ncm => { const n = String(ncm || '').replace(/\D/g, ''); return n.length === 8 ? n.slice(0, 4) + '.' + n.slice(4, 6) + '.' + n.slice(6) : n; };
   // O NCM tem alíquota zero de PIS/COFINS na venda? Devolve null ou { certo, base, nome, cond }.
-  // certo = a lei define só pelo NCM; quando há condição (cond), o sistema apenas avisa.
+  // certo = a lei define só pelo NCM: sai o PIS/COFINS da venda e o crédito da compra. Com condição (cond), o sistema só avisa.
   function ncmZero(ncm) {
     const n = String(ncm || '').replace(/\D/g, '');
     if (n.length !== 8) return null;
@@ -66,7 +66,7 @@
     const oque = 'NCM ' + fmtNcm(it.ncm) + (z.nome ? ' (' + z.nome + ')' : '');
     if (!z.certo) return oque + ': pode ter alíquota zero de PIS/COFINS na venda (' + z.base + '), ' + z.cond + '. O sistema não alterou nada: confira e, se for o caso, desmarque "PIS/COF venda".';
     return oque + ': alíquota zero de PIS/COFINS na venda (' + z.base + '). O sistema tirou o PIS/COFINS da venda.'
-      + (PIS_TRIB.includes(pis) ? ' O fornecedor tributou a nota (CST ' + pis + ') e o crédito da compra foi mantido: confira o crédito.' : '');
+      + (PIS_TRIB.includes(pis) ? ' O fornecedor tributou a nota (CST ' + pis + '), mas o sistema também tirou o crédito de PIS/COFINS da compra.' : '');
   }
 
   // Sugestões automáticas de cada item na importação
@@ -209,7 +209,11 @@
         cstIcms: (orig || '0') + cst, pICMS: num(t(g, 'pICMS')), vICMS: num(t(g, 'vICMS')), pFCP: num(t(g, 'pFCP')), vFCP: num(t(g, 'vFCP')),
         vICMSST: num(t(g, 'vICMSST')), vFCPST: num(t(g, 'vFCPST')), vCredICMSSN: num(t(g, 'vCredICMSSN')), pisCst: t(pg, 'CST') };
     });
-    itens.forEach(it => { const s = sugerir(it, { emit: info.ufEmit, dest: info.ufDest }); it.pcVenda = s.pcVenda; it.pcCredito = PIS_TRIB.includes(String(it.pisCst).padStart(2, '0')) || (!it.pisCst && s.pcVenda); it.icmsVenda = s.icmsVenda; it.margem = ''; it.precoManual = ''; });
+    itens.forEach(it => { const s = sugerir(it, { emit: info.ufEmit, dest: info.ufDest }); it.pcVenda = s.pcVenda;
+      // NCM com alíquota zero (Lei 10.925/2004): sem crédito de PIS/COFINS na compra, mesmo que o fornecedor
+      // tenha tributado a nota (decisão do responsável técnico em 17/12/2026)
+      const zero = (ncmZero(it.ncm) || {}).certo;
+      it.pcCredito = !zero && (PIS_TRIB.includes(String(it.pisCst).padStart(2, '0')) || (!it.pisCst && s.pcVenda)); it.icmsVenda = s.icmsVenda; it.margem = ''; it.precoManual = ''; });
     return { info, itens };
   }
 
