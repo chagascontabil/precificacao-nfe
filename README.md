@@ -57,6 +57,7 @@ Endereço: https://chagascontabil.github.io/precificacao-nfe/
 | Item | Regra |
 |---|---|
 | Crédito de ICMS | ICMS próprio destacado nos CST 00, 20, 51, 90. Item com ST (CST 10, 30, 60, 70; CSOSN 201, 202, 203, 500) não gera crédito, mesmo com ICMS próprio destacado: o custo é o valor do produto mais o ICMS-ST. FCP só se marcado. |
+| Fornecedor do Simples Nacional (CSOSN) | Só há crédito de ICMS quando vem destacado na nota: o sistema lê o campo próprio do XML (`vCredICMSSN`) e mostra as observações da nota; se o valor só estiver nas observações, o usuário informa em "Crédito ICMS Simples". Sem destaque, sem crédito. Com ST (CSOSN 201, 202, 203, 500), sem crédito. O ICMS na venda fica em branco para o usuário informar (a nota não traz a alíquota). |
 | Crédito de PIS/COFINS | Só Lucro Real: 1,65% + 7,6% sobre a aquisição sem o ICMS destacado (Lei 14.592/2023) e sem o ICMS-ST. Marcado quando o fornecedor usou CST PIS 01, 02 ou 03. |
 | PIS/COFINS na venda | Desmarcado com CST do fornecedor 04 a 09 (monofásico, alíquota zero etc.) ou, sem CST, NCM de higiene/perfumaria/farmacêutico (Lei 10.147/2000). Base sem o ICMS da venda (Tema 69 STF). |
 | ICMS na venda | Compra interna: alíquota + FCP do fornecedor. Interestadual: em branco, o usuário informa. Item com ST: zero. |
@@ -89,7 +90,9 @@ Além da nota de referência, os testes têm casos pequenos conferidos à mão (
 Pontos encontrados na conferência de 17/12/2026.
 
 1. **CST 10 e 70 (ST com ICMS próprio destacado) — resolvido em 17/12/2026.** Decisão do responsável técnico: não gera crédito; o custo é o valor do produto mais o ST. O cálculo tomava o crédito do ICMS próprio nesses dois CST e foi corrigido. Exemplo: item de R$ 100,00 + R$ 12,00 de ST, com R$ 18,00 de ICMS próprio, saía com custo de R$ 94,00 e agora sai com R$ 112,00. Os resultados da nota de validação não mudam (ela só tem CST 60 e 00).
-2. **Fornecedor do Simples Nacional (CSOSN 101, 102, 103, 300, 400, 900).** A nota não traz alíquota de ICMS; em compra dentro do estado o sistema sugere **0% de ICMS na venda**, o que pode subestimar o imposto. O crédito permitido no CSOSN 101/201 (`vCredICMSSN`) não é lido do XML.
+2. **Fornecedor do Simples Nacional (CSOSN) — resolvido em 17/12/2026.** Decisão do responsável técnico: só usar o crédito de ICMS quando estiver destacado na nota (geralmente nas observações). O sistema agora lê o valor do campo próprio do XML, mostra as observações da nota e avisa quando elas citam crédito sem valor nos itens; o usuário informa em "Crédito ICMS Simples". O ICMS na venda desses itens deixou de ser sugerido como 0% e fica em branco para o usuário informar.
+
+Ponto a confirmar: apliquei ao Simples a mesma regra do item 1 — com ST (CSOSN 201, 202, 203, 500) não há crédito, mesmo que a nota destaque um valor.
 
 ## Limitações conhecidas
 

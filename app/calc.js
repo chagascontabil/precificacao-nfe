@@ -20,6 +20,8 @@
   // código do ICMS sem a origem: "560" -> "60", "0500" -> "500", "60" -> "60"
   const cod = it => { const c = String(it.cstIcms || '').replace(/\D/g, ''); return c.length >= 3 ? c.slice(1) : c; };
   const ehST = it => CST_ST.includes(cod(it));
+  // CSOSN (3 dígitos) em vez de CST (2 dígitos): fornecedor do Simples Nacional
+  const ehSimples = it => cod(it).length === 3;
   const normaliza = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '');
   const ncmMono = ncm => { const n = String(ncm || '').replace(/\D/g, ''); return NCM_MONO.some(p => n.startsWith(p)); };
 
@@ -32,7 +34,8 @@
     else if (PIS_ZERO.includes(pis)) pcVenda = false;
     else pcVenda = !ncmMono(it.ncm);
     let icmsVenda = 0;
-    if (!st) icmsVenda = (uf.emit && uf.dest && uf.emit === uf.dest) ? num(it.pICMS) + num(it.pFCP) : null; // interestadual: preencher
+    // interestadual ou fornecedor do Simples (a nota não traz a alíquota): o usuário preenche
+    if (!st) icmsVenda = (!ehSimples(it) && uf.emit && uf.dest && uf.emit === uf.dest) ? num(it.pICMS) + num(it.pFCP) : null;
     return { pcVenda, icmsVenda, st };
   }
 
@@ -44,7 +47,10 @@
     const vST = num(it.vICMSST) + num(it.vFCPST);
     const mercadoria = vProd - vDesc + vFrete + vSeg + vOutro + vIPI + vST; // valor se fosse comprado
     const pago = bonif ? 0 : mercadoria;
-    const credIcms = st ? 0 : CST_CRED.includes(cod(it)) ? num(it.vICMS) + (cfg.credFcp ? num(it.vFCP) : 0) : 0;
+    // Fornecedor do Simples Nacional: só o crédito destacado na nota (campo vCredICMSSN do XML
+    // ou valor das observações, informado pelo usuário). Sem destaque, não há crédito.
+    const credSimples = ehSimples(it) ? num(it.vCredICMSSN) : 0;
+    const credIcms = st ? 0 : (CST_CRED.includes(cod(it)) ? num(it.vICMS) + (cfg.credFcp ? num(it.vFCP) : 0) : 0) + credSimples;
     const pisCredita = cfg.regime === 'real' && (it.pcCredito || (bonif && it.pcVenda));
     // Base do crédito de PIS/COFINS: aquisição sem ICMS-ST e sem o ICMS destacado (Lei 14.592/2023)
     const baseCred = Math.max(0, vProd - vDesc + vFrete + vSeg + vOutro + vIPI - num(it.vICMS));
@@ -122,7 +128,8 @@
     if (!infNFe) throw new Error('Arquivo não é um XML de NF-e');
     const emit = q(infNFe, 'emit'), dest = q(infNFe, 'dest'), ide = q(infNFe, 'ide');
     const info = { nNF: t(ide, 'nNF'), dhEmi: (t(ide, 'dhEmi') || t(ide, 'dEmi')).slice(0, 10), emit: t(emit, 'xNome'), dest: t(dest, 'xNome'),
-      ufEmit: t(q(emit, 'enderEmit'), 'UF'), ufDest: t(q(dest, 'enderDest'), 'UF'), vNF: num(t(q(infNFe, 'ICMSTot'), 'vNF')) };
+      ufEmit: t(q(emit, 'enderEmit'), 'UF'), ufDest: t(q(dest, 'enderDest'), 'UF'), vNF: num(t(q(infNFe, 'ICMSTot'), 'vNF')),
+      infCpl: t(q(infNFe, 'infAdic'), 'infCpl') }; // observações da nota (onde o Simples costuma informar o crédito)
     const itens = all(infNFe, 'det').map((det, i) => {
       const prod = q(det, 'prod'), imp = q(det, 'imposto');
       const icmsGrp = q(imp, 'ICMS'); const g = icmsGrp && el1(icmsGrp);
@@ -132,12 +139,15 @@
         q: num(t(prod, 'qCom')), uCom: t(prod, 'uCom'), vProd: num(t(prod, 'vProd')), vDesc: num(t(prod, 'vDesc')), vFrete: num(t(prod, 'vFrete')),
         vSeg: num(t(prod, 'vSeg')), vOutro: num(t(prod, 'vOutro')), vIPI: num(t(q(imp, 'IPI') || det, 'vIPI')),
         cstIcms: (orig || '0') + cst, pICMS: num(t(g, 'pICMS')), vICMS: num(t(g, 'vICMS')), pFCP: num(t(g, 'pFCP')), vFCP: num(t(g, 'vFCP')),
-        vICMSST: num(t(g, 'vICMSST')), vFCPST: num(t(g, 'vFCPST')), pisCst: t(pg, 'CST') };
+        vICMSST: num(t(g, 'vICMSST')), vFCPST: num(t(g, 'vFCPST')), vCredICMSSN: num(t(g, 'vCredICMSSN')), pisCst: t(pg, 'CST') };
     });
     itens.forEach(it => { const s = sugerir(it, { emit: info.ufEmit, dest: info.ufDest }); it.pcVenda = s.pcVenda; it.pcCredito = PIS_TRIB.includes(String(it.pisCst).padStart(2, '0')) || (!it.pisCst && s.pcVenda); it.icmsVenda = s.icmsVenda; it.margem = ''; it.precoManual = ''; });
     return { info, itens };
   }
 
-  const api = { precificar, lerXml, sugerir, custos, ehBonif, ehST, num, r2 };
+  // A observação da nota cita crédito de ICMS do Simples? (só avisa; não extrai valor do texto)
+  const citaCreditoSimples = txt => /cr[eé]dito\s+(de|do)\s+icms|aproveitamento\s+d[eo]\s+cr[eé]dito|art(igo)?\.?\s*23\b.*123|\b123\s*\/\s*(20)?06/i.test(String(txt || ''));
+
+  const api = { precificar, lerXml, sugerir, custos, ehBonif, ehST, ehSimples, citaCreditoSimples, num, r2 };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(this);

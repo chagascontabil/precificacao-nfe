@@ -129,3 +129,33 @@ test('item com ST (CST 10 e 70): sem crédito de ICMS, custo = valor do produto 
   // sem ST (CST 00), o ICMS destacado continua sendo crédito
   assert.strictEqual(Calc.custos(item({ q: 1 }), { ...CFG, regime: 'pres' }).credIcms, 18);
 });
+
+// Regra definida pelo responsável técnico em 17/12/2026.
+test('fornecedor do Simples: crédito de ICMS só quando destacado na nota', () => {
+  const pres = { ...CFG, regime: 'pres' };
+  // CSOSN 101 com crédito destacado de R$ 3,50
+  assert.strictEqual(r2(Calc.custos(item({ q: 1, cstIcms: '0101', vICMS: 0, vCredICMSSN: 3.5 }), pres).liquido), 96.5);
+  // CSOSN 102, sem crédito destacado: custo cheio
+  assert.strictEqual(r2(Calc.custos(item({ q: 1, cstIcms: '0102', vICMS: 0 }), pres).liquido), 100);
+  // com ST (CSOSN 201): sem crédito, custo = valor do produto + ST
+  assert.strictEqual(r2(Calc.custos(item({ q: 1, cstIcms: '0201', vICMS: 0, vCredICMSSN: 3.5, vICMSST: 12 }), pres).liquido), 112);
+  // fornecedor do regime normal (CST 00) não usa o campo do Simples
+  assert.strictEqual(Calc.custos(item({ q: 1, vCredICMSSN: 3.5 }), pres).credIcms, 18);
+});
+
+test('XML de fornecedor do Simples: lê o crédito destacado e as observações; ICMS na venda fica em branco', () => {
+  const det = (n, grupo) => `<det nItem="${n}"><prod><cProd>S${n}</cProd><cEAN>SEM GTIN</cEAN><xProd>PRODUTO SIMPLES ${n}</xProd><NCM>39241000</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>1</qCom><vProd>100</vProd></prod><imposto><ICMS>${grupo}</ICMS><PIS><PISOutr><CST>49</CST></PISOutr></PIS></imposto></det>`;
+  const x = `<?xml version="1.0"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe3"><ide><nNF>000003</nNF><dhEmi>2026-12-17T10:00:00-03:00</dhEmi></ide><emit><xNome>FORNECEDOR</xNome><enderEmit><UF>SE</UF></enderEmit></emit><dest><xNome>CLIENTE</xNome><enderDest><UF>SE</UF></enderDest></dest>`
+    + det(1, '<ICMSSN101><orig>0</orig><CSOSN>101</CSOSN><pCredSN>3.50</pCredSN><vCredICMSSN>3.50</vCredICMSSN></ICMSSN101>')
+    + det(2, '<ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102>')
+    + '<total><ICMSTot><vNF>200</vNF></ICMSTot></total><infAdic><infCpl>PERMITE O APROVEITAMENTO DO CREDITO DE ICMS NO VALOR DE R$ 3,50</infCpl></infAdic></infNFe></NFe></nfeProc>';
+  const d = Calc.lerXml(new DOMParser().parseFromString(x, 'text/xml'));
+  assert.strictEqual(d.itens[0].vCredICMSSN, 3.5);
+  assert.strictEqual(d.itens[1].vCredICMSSN, 0);
+  assert.strictEqual(d.itens[0].icmsVenda, null); // a nota do Simples não traz alíquota: o usuário informa
+  assert.match(d.info.infCpl, /APROVEITAMENTO DO CREDITO/);
+  assert.strictEqual(Calc.citaCreditoSimples(d.info.infCpl), true);
+  assert.strictEqual(Calc.citaCreditoSimples('ENTREGA NA SEGUNDA-FEIRA'), false);
+  const R = Calc.precificar(d.itens.map(i => ({ ...i, icmsVenda: 19 })), { ...CFG, regime: 'pres' });
+  assert.strictEqual(r2(R.tot.custo), 196.5); // 200,00 - 3,50 de crédito destacado
+});

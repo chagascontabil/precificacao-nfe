@@ -152,8 +152,9 @@ tfoot td{font-weight:800;border-top:2px solid #052460;background:none}
 <section class="w itens">
   <h2>Itens da nota</h2>
   <p>Confira o que veio do XML. Os campos de venda (ICMS na venda, PIS/COFINS na venda, margem e preço manual) podem ser ajustados por item; margem em branco usa a dos parâmetros.</p>
+  <p class="note" id="obs" hidden></p>
   <div class="scroll"><table class="stack" id="tIt">
-    <thead><tr><th>Produto</th><th>CFOP</th><th>CST ICMS</th><th>Qtd</th><th>Valor total</th><th>ICMS dest.</th><th>FCP</th><th>IPI</th><th>ICMS-ST</th><th>Crédito PIS/COF</th><th>ICMS venda %</th><th>PIS/COF venda</th><th>Margem %</th><th>Preço manual</th><th></th></tr></thead>
+    <thead><tr><th>Produto</th><th>CFOP</th><th>CST ICMS</th><th>Qtd</th><th>Valor total</th><th>ICMS dest.</th><th>Crédito ICMS Simples</th><th>FCP</th><th>IPI</th><th>ICMS-ST</th><th>Crédito PIS/COF</th><th>ICMS venda %</th><th>PIS/COF venda</th><th>Margem %</th><th>Preço manual</th><th></th></tr></thead>
     <tbody></tbody>
   </table></div>
 </section>
@@ -189,10 +190,10 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px}
     <summary>Como o cálculo é feito</summary>
     <ul>
       <li><b>Custo líquido</b> = valor do item + frete, seguro, outras despesas, IPI e ICMS-ST − desconto − créditos. Bonificação (CFOP x.910) não tem valor pago; se tiver ICMS destacado, o custo fica negativo (é o crédito de ICMS que ela gera).</li>
-      <li><b>Crédito de ICMS:</b> ICMS próprio destacado nos CST 00, 20, 51 e 90 (inclusive na bonificação). Item com ST (CST 10, 30, 60, 70 ou CSOSN 201, 202, 203, 500) não gera crédito, mesmo com ICMS próprio destacado, e não tem ICMS na venda: o custo é o valor do produto mais o ICMS-ST. O FCP só entra no crédito se marcado.</li>
+      <li><b>Crédito de ICMS:</b> ICMS próprio destacado nos CST 00, 20, 51 e 90 (inclusive na bonificação). Item com ST (CST 10, 30, 60, 70 ou CSOSN 201, 202, 203, 500) não gera crédito, mesmo com ICMS próprio destacado, e não tem ICMS na venda: o custo é o valor do produto mais o ICMS-ST. Fornecedor do Simples Nacional: só há crédito quando ele vem destacado na nota (no campo próprio do XML ou nas observações); o valor fica em "Crédito ICMS Simples". O FCP só entra no crédito se marcado.</li>
       <li><b>Crédito de PIS/COFINS</b> (só Lucro Real): 1,65% + 7,6% sobre o valor de aquisição sem o ICMS destacado (Lei 14.592/2023) e sem o ICMS-ST. Na importação, é marcado quando o fornecedor tributou (CST 01, 02, 03).</li>
       <li><b>PIS/COFINS na venda:</b> desmarcado quando o fornecedor usou CST 04 a 09 (monofásico, alíquota zero, isenção, suspensão) ou, sem esse dado, quando o NCM é de higiene, perfumaria ou farmacêutico (Lei 10.147/2000). Base sem o ICMS da venda (Tema 69 do STF).</li>
-      <li><b>ICMS na venda:</b> em compra dentro do estado, a mesma alíquota + FCP do fornecedor. Em compra interestadual o campo fica vazio para você informar a alíquota interna.</li>
+      <li><b>ICMS na venda:</b> em compra dentro do estado, a mesma alíquota + FCP do fornecedor. Em compra interestadual ou de fornecedor do Simples (a nota não traz a alíquota), o campo fica vazio para você informar a alíquota interna.</li>
       <li><b>IRPJ/CSLL:</b> no Lucro Real, sobre o lucro de cada item (sem imposto quando há prejuízo); no total, sobre o lucro somado. No Presumido, presunção sobre a receita.</li>
       <li><b>IBS/CBS de 2026</b> não entram: são informativos neste ano de teste. Não inclui despesas operacionais (folha, aluguel, energia).</li>
     </ul>
@@ -234,13 +235,14 @@ function renderInfo() {
   // sem número (exemplo anonimizado ou itens manuais), mostra só o que houver
   const partes = [i.nNF && 'NF-e ' + i.nNF, i.dhEmi && dataBR(i.dhEmi), (i.emit || '') + (i.dest ? ' → ' + i.dest : ''), i.vNF && 'total R$ ' + brl(i.vNF)];
   $('nfinfo').textContent = partes.filter(Boolean).join(' · ') || 'Nenhuma nota carregada';
+  $('obs').hidden = !i.infCpl; $('obs').textContent = i.infCpl ? 'Observações da nota: ' + i.infCpl : '';
 }
 
 function renderItens() {
   const num = (it, f, step) => `<td class="n"><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" type="number" step="${step || '0.01'}" inputmode="decimal" value="${it[f] == null ? '' : esc(it[f])}"></td>`;
   const txt = (it, f, cls) => `<td class="${cls || ''}"><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" value="${esc(it[f])}"></td>`;
   const ck = (it, f) => `<td><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" type="checkbox"${it[f] ? ' checked' : ''} aria-label="${f}"></td>`;
-  $('tIt').tBodies[0].innerHTML = S.itens.map(it => `<tr>${txt(it, 'xProd', 'd')}${txt(it, 'cfop')}${txt(it, 'cstIcms')}${num(it, 'q', '0.0001')}${num(it, 'vProd')}${num(it, 'vICMS')}${num(it, 'vFCP')}${num(it, 'vIPI')}${num(it, 'vICMSST')}${ck(it, 'pcCredito')}${num(it, 'icmsVenda')}${ck(it, 'pcVenda')}${num(it, 'margem', '0.1')}${num(it, 'precoManual')}<td><button data-del="${esc(it.id)}" aria-label="Excluir item">Excluir</button></td></tr>`).join('') || '<tr><td colspan="15">Nenhum item. Importe um XML ou inclua um item manual.</td></tr>';
+  $('tIt').tBodies[0].innerHTML = S.itens.map(it => `<tr>${txt(it, 'xProd', 'd')}${txt(it, 'cfop')}${txt(it, 'cstIcms')}${num(it, 'q', '0.0001')}${num(it, 'vProd')}${num(it, 'vICMS')}${num(it, 'vCredICMSSN')}${num(it, 'vFCP')}${num(it, 'vIPI')}${num(it, 'vICMSST')}${ck(it, 'pcCredito')}${num(it, 'icmsVenda')}${ck(it, 'pcVenda')}${num(it, 'margem', '0.1')}${num(it, 'precoManual')}<td><button data-del="${esc(it.id)}" aria-label="Excluir item">Excluir</button></td></tr>`).join('') || '<tr><td colspan="16">Nenhum item. Importe um XML ou inclua um item manual.</td></tr>';
 }
 
 function calcular() {
@@ -292,7 +294,7 @@ function confirmar(btn, acao) {
 
 function carregar(d) {
   S.histId = null; // nota nova: o próximo "Salvar no histórico" cria uma entrada
-  S.info = d.info; S.itens = d.itens.map(it => ({ vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vIPI: 0, vICMSST: 0, vFCPST: 0, margem: '', precoManual: '', ...it }));
+  S.info = d.info; S.itens = d.itens.map(it => ({ vCredICMSSN: 0, vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vIPI: 0, vICMSST: 0, vFCPST: 0, margem: '', precoManual: '', ...it }));
   tudo();
 }
 
@@ -336,7 +338,8 @@ function start(saved) {
       if (!d.itens.length) throw new Error('Nenhum item encontrado no XML');
       carregar(d);
       const falta = d.itens.filter(i => i.icmsVenda == null).length;
-      msg(`NF-e ${d.info.nNF} importada: ${d.itens.length} itens.` + (falta ? ` Informe o ICMS na venda de ${falta} item(ns) (compra interestadual).` : ''), !!falta);
+      msg(`NF-e ${d.info.nNF} importada: ${d.itens.length} itens.` + (falta ? ` Informe o ICMS na venda de ${falta} item(ns) (compra interestadual ou fornecedor do Simples).` : '')
+        + (Calc.citaCreditoSimples(d.info.infCpl) && !d.itens.some(i => i.vCredICMSSN > 0) ? ' As observações da nota citam crédito de ICMS do Simples, mas os itens vieram sem o valor: confira e informe em "Crédito ICMS Simples".' : ''), !!falta);
     }).catch(err => msg('Não foi possível ler o arquivo: ' + err.message, true));
   };
   $('xml').addEventListener('change', e => { ler(e.target.files[0]); e.target.value = ''; });
