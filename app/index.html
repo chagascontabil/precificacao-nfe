@@ -56,6 +56,7 @@ header p{margin:6px 0 0;color:#dfe8f7;max-width:60ch}
   <input id="xml" type="file" accept=".xml,text/xml">
   <button id="bAdd">+ Item manual</button>
   <button id="bEx">Carregar exemplo</button>
+  <button id="bSalvar">Salvar no histórico</button>
   <button id="bCopy" class="p">Copiar resultado</button>
   <div id="msg" role="status"></div>
 </section>
@@ -157,6 +158,25 @@ tfoot td{font-weight:800;border-top:2px solid #052460;background:none}
 </section>
 
 <style>
+.hist{margin-top:34px}
+.hist h2{font-size:24px}
+.hist p{margin:6px 0 12px;max-width:80ch}
+#tHist th,#tHist td{text-align:left}
+#tHist th:nth-child(n+4):nth-child(-n+6),#tHist td:nth-child(n+4):nth-child(-n+6){text-align:right}
+#tHist button{min-height:40px;padding:0 10px;border-width:1px;margin:2px 6px 2px 0}
+#bLimpar{margin-top:12px}
+</style>
+<section class="w hist" aria-labelledby="histTit">
+  <h2 id="histTit">Histórico neste navegador</h2>
+  <p>Clique em "Salvar no histórico" para guardar a nota aberta, com os parâmetros e o resultado. As notas salvas ficam só neste navegador, neste computador: nada é enviado para fora. Em computador compartilhado, limpe o histórico ao terminar.</p>
+  <div class="scroll"><table class="stack" id="tHist">
+    <thead><tr><th>Salvo em</th><th>Nota</th><th>Fornecedor</th><th>Itens</th><th>Custo líquido</th><th>Lucro líquido</th><th>Ações</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <button id="bLimpar" hidden>Limpar histórico</button>
+</section>
+
+<style>
 .prem{margin:34px auto 0;padding-bottom:40px}
 .prem details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .prem summary{font-weight:800;color:var(--tit);cursor:pointer;min-height:32px}
@@ -181,6 +201,7 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px}
 <footer><div class="w">Chagas Contábil · contato@chagascontabil.com.br · (79) 99816-1738</div></footer>
 
 <script src="calc.js"></script>
+<script src="historico.js"></script>
 <script>
 {
 const EXEMPLO = { info: { nNF: '', dhEmi: '2026-12-16', emit: 'Exemplo de validação', dest: '', ufEmit: 'SE', ufDest: 'SE', vNF: 2248.11 }, itens: [{"id":"s1","cProd":"ABS.SEMP.LIVRE ESP.ADAPT S/AB SUAVE","xProd":"ABS.SEMP.LIVRE ESP.ADAPT S/AB SUAVE","ncm":"96190000","cfop":"5405","q":144,"vProd":496.8,"cstIcms":"560","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"01","pcVenda":true,"pcCredito":true,"icmsVenda":0},{"id":"s2","cProd":"LV8PG7","xProd":"ABS.SEMP.LIVRE ESP.C/AB SUAVE LV8PG7","ncm":"96190000","cfop":"5405","q":144,"vProd":446.4,"cstIcms":"560","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"01","pcVenda":true,"pcCredito":true,"icmsVenda":0},{"id":"s3","cProd":"LV8PG7","xProd":"ABS.SEMP.LIVRE ESP.C/AB SUAVE LV8PG7","ncm":"96190000","cfop":"5910","q":5,"vProd":19,"cstIcms":"560","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"49","pcVenda":true,"pcCredito":false,"icmsVenda":0},{"id":"s4","cProd":"ABS.SEMP.LIVRE NOT.C/AB TOQ.SUAVE","xProd":"ABS.SEMP.LIVRE NOT.C/AB TOQ.SUAVE","ncm":"96190000","cfop":"5405","q":48,"vProd":321.6,"cstIcms":"560","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"01","pcVenda":true,"pcCredito":true,"icmsVenda":0},{"id":"s5","cProd":"ENX BUCAL LISTERINE COOL MINT 250ML","xProd":"ENX BUCAL LISTERINE COOL MINT 250ML","ncm":"33069000","cfop":"5910","q":1,"vProd":19.49,"cstIcms":"060","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"49","pcVenda":false,"pcCredito":false,"icmsVenda":0},{"id":"s6","cProd":"ENX BUCAL LISTERINE COOL MINT 500ML","xProd":"ENX BUCAL LISTERINE COOL MINT 500ML","ncm":"33069000","cfop":"5405","q":12,"vProd":198,"cstIcms":"060","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":0},{"id":"s7","cProd":"ENX BUCAL LISTERINE COOL MINT ZERO 500ML","xProd":"ENX BUCAL LISTERINE COOL MINT ZERO 500ML","ncm":"33069000","cfop":"5405","q":12,"vProd":198,"cstIcms":"060","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":0},{"id":"s8","cProd":"OLEO MAGICO ABACATE NUTRITIVO 45ML","xProd":"OLEO MAGICO ABACATE NUTRITIVO 45ML","ncm":"33059000","cfop":"5102","q":12,"vProd":158.64,"cstIcms":"000","pICMS":25,"vICMS":39.66,"pFCP":1,"vFCP":1.59,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":26},{"id":"s9","cProd":"OLEO MAGICO JOJOBA 45ML DABELLE","xProd":"OLEO MAGICO JOJOBA 45ML DABELLE","ncm":"33059000","cfop":"5102","q":12,"vProd":180.96,"cstIcms":"000","pICMS":25,"vICMS":45.24,"pFCP":1,"vFCP":1.81,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":26},{"id":"s10","cProd":"OLEO MAGICO RICINO 45ML DABELLE","xProd":"OLEO MAGICO RICINO 45ML DABELLE","ncm":"33059000","cfop":"5910","q":2,"vProd":28.26,"cstIcms":"000","pICMS":25,"vICMS":7.07,"pFCP":1,"vFCP":0.28,"pisCst":"49","pcVenda":false,"pcCredito":false,"icmsVenda":26},{"id":"s11","cProd":"OLEO REPAR.DABELLE OLEO MAGICO 45ML","xProd":"OLEO REPAR.DABELLE OLEO MAGICO 45ML","ncm":"33059000","cfop":"5102","q":12,"vProd":180.96,"cstIcms":"000","pICMS":25,"vICMS":45.24,"pFCP":1,"vFCP":1.81,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":26}] };
@@ -249,7 +270,27 @@ function calcular() {
 
 function tudo() { renderInfo(); renderItens(); calcular(); }
 
+// Histórico no navegador (localStorage). LS fica nulo se o navegador bloquear o armazenamento.
+const LS = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+const dataHora = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); };
+function renderHist() {
+  const l = Hist.ler(LS);
+  $('tHist').tBodies[0].innerHTML = l.map(e => {
+    const i = e.info || {}, r = e.resumo || {};
+    return `<tr><td>${esc(dataHora(e.salvoEm))}</td><td>${esc((i.nNF ? 'NF-e ' + i.nNF : 'Sem número') + (i.dhEmi ? ' · ' + dataBR(i.dhEmi) : ''))}</td><td>${esc(i.emit || '')}</td><td>${esc(r.itens ?? '')}</td><td>${brl(r.custo)}</td><td${r.ll < 0 ? ' class="neg"' : ''}>${brl(r.ll)}</td><td><button data-abrir="${esc(e.id)}">Abrir</button><button data-excluir="${esc(e.id)}">Excluir</button></td></tr>`;
+  }).join('') || '<tr><td colspan="7">Nenhuma nota salva neste navegador.</td></tr>';
+  $('bLimpar').hidden = !l.length;
+}
+// Exclusão em dois cliques: o primeiro pede confirmação no próprio botão, o segundo executa.
+function confirmar(btn, acao) {
+  const volta = () => { if (btn.dataset.conf) { btn.textContent = btn.dataset.conf; delete btn.dataset.conf; btn.classList.remove('p'); } };
+  if (btn.dataset.conf) { volta(); acao(); return; }
+  btn.dataset.conf = btn.textContent; btn.textContent = 'Confirmar exclusão'; btn.classList.add('p');
+  setTimeout(volta, 5000);
+}
+
 function carregar(d) {
+  S.histId = null; // nota nova: o próximo "Salvar no histórico" cria uma entrada
   S.info = d.info; S.itens = d.itens.map(it => ({ vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vIPI: 0, vICMSST: 0, vFCPST: 0, margem: '', precoManual: '', ...it }));
   tudo();
 }
@@ -281,7 +322,7 @@ function start(saved) {
   $('bAdd').addEventListener('click', () => {
     S.itens.push({ id: 'm' + Date.now(), xProd: 'NOVO ITEM', cfop: '5102', cstIcms: '000', q: 1, vProd: 0, vICMS: 0, vFCP: 0, vIPI: 0, vICMSST: 0, vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vFCPST: 0, pcCredito: true, pcVenda: true, icmsVenda: '', margem: '', precoManual: '' });
     if (!S.info) S.info = { nNF: '', emit: 'Itens manuais' };
-    renderItens(); calcular(); msg('Item incluído no fim da lista "Itens da nota".');
+    renderInfo(); renderItens(); calcular(); msg('Item incluído no fim da lista "Itens da nota".');
   });
   $('bEx').addEventListener('click', () => { carregar(structuredClone(EXEMPLO)); msg('Exemplo de validação carregado (nota anonimizada).'); });
 
@@ -302,6 +343,34 @@ function start(saved) {
   ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('on'); }));
   ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('on'); }));
   dz.addEventListener('drop', e => ler(e.dataTransfer.files[0]));
+
+  $('bSalvar').addEventListener('click', () => {
+    if (!S.itens.length) return msg('Não há nota para salvar. Importe um XML ou inclua um item.', true);
+    const id = S.histId || 'h' + Date.now();
+    const e = Hist.entrada(id, new Date().toISOString(), S.info, S.itens, S.cfg, S.R.tot);
+    if (!Hist.gravar(LS, Hist.salvar(Hist.ler(LS), e))) return msg('O navegador não deixou salvar (armazenamento cheio ou bloqueado).', true);
+    const era = S.histId; S.histId = id; renderHist();
+    msg(era ? 'Histórico atualizado com os valores atuais desta nota.' : 'Nota salva no histórico deste navegador.');
+  });
+  $('tHist').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.abrir) {
+      const e = Hist.ler(LS).find(x => x.id === b.dataset.abrir); if (!e) return renderHist();
+      S.cfg = { ...PADRAO, ...e.cfg }; cfgParaTela(); guardar();
+      carregar({ info: e.info, itens: e.itens }); S.histId = e.id;
+      msg('Nota do histórico aberta, com os parâmetros em que foi salva.'); window.scrollTo(0, 0);
+    } else if (b.dataset.excluir) {
+      confirmar(b, () => {
+        Hist.gravar(LS, Hist.excluir(Hist.ler(LS), b.dataset.excluir));
+        if (S.histId === b.dataset.excluir) S.histId = null;
+        renderHist(); msg('Nota excluída do histórico.');
+      });
+    }
+  });
+  $('bLimpar').addEventListener('click', ev => confirmar(ev.currentTarget, () => {
+    Hist.gravar(LS, []); S.histId = null; renderHist(); msg('Histórico deste navegador apagado.');
+  }));
+  renderHist();
 
   $('bCopy').addEventListener('click', () => {
     const R = S.R; if (!R) return;

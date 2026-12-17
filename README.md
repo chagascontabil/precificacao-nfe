@@ -10,9 +10,11 @@ Versão atual: protótipo de uma página só (HTML + JavaScript puro), sem servi
 |---|---|
 | `app/index.html` | Tela: importação do XML, parâmetros, resultado e itens editáveis |
 | `app/calc.js` | Regras de cálculo (funções puras, sem tela). **É o coração do sistema.** |
+| `app/historico.js` | Histórico de notas salvo no navegador de quem usa (localStorage) |
 | `app/logo.png` | Logomarca negativa (fundo azul-marinho) |
 | `.github/workflows/pages.yml` | Publicação automática no GitHub Pages (testa antes de publicar) |
 | `tests/calc.test.js` | Testes automáticos com a NF-e de validação (caso conferido à mão) |
+| `tests/historico.test.js` | Testes automáticos do histórico |
 | `tests/nfe-exemplo.xml` | XML de teste montado a partir do DANFE, anonimizado: sem fornecedor, sem cliente e com número de nota fictício (000001). Os valores são os da nota conferida. |
 
 ## Como usar
@@ -30,6 +32,14 @@ Na tela:
 1. A página abre **em branco**. Importe o XML da NF-e de compra (clique em "Importar XML da NF-e" ou arraste o arquivo) ou inclua itens manuais.
 2. "Carregar exemplo" traz a nota de validação anonimizada (lucro líquido de R$ 192,10 com markup de 25%).
 3. Ajuste os parâmetros à esquerda e, se precisar, os campos de cada item em "Itens da nota".
+4. "Salvar no histórico" guarda a nota aberta (itens, parâmetros e resultado) **no navegador de quem está usando**. A lista fica em "Histórico neste navegador", no fim da página: "Abrir" traz a nota de volta com os parâmetros em que foi salva; "Excluir" e "Limpar histórico" pedem um segundo clique para confirmar. Salvar de novo uma nota já aberta do histórico atualiza a mesma linha.
+
+### Sobre o histórico
+
+- Nada é salvo sozinho: só entra no histórico o que o usuário mandar salvar.
+- Fica só naquele navegador, naquele computador. Não aparece em outro computador nem em outro navegador, e some se o usuário limpar os dados de navegação.
+- Guarda as 50 notas mais recentes.
+- Em computador compartilhado, use "Limpar histórico" ao terminar: quem abrir o site no mesmo navegador vê as notas salvas.
 
 ## Site publicado
 
@@ -75,7 +85,7 @@ Caso de referência: NF-e de compra de 16/12/2026, Lucro Real, conferida manualm
 ## Limitações conhecidas
 
 - Simples Nacional não está coberto.
-- Uma nota por vez; não guarda histórico nem cadastro de empresas.
+- Uma nota por vez; não há cadastro de empresas. O histórico existe, mas é local (só no navegador de quem salvou), sem login e sem cópia de segurança.
 - A classificação de PIS/COFINS depende do CST do fornecedor; conferir item a item.
 - Não inclui despesas operacionais.
 - A conferência fiscal de cada caso continua sendo do responsável técnico.
@@ -85,4 +95,5 @@ Caso de referência: NF-e de compra de 16/12/2026, Lucro Real, conferida manualm
 - Nenhum XML, planilha ou dado real de cliente entra no repositório (ver `.gitignore`).
 - O repositório é **público** (decisão de 17/12/2026, para publicar pelo GitHub Pages no plano gratuito). Tudo o que for gravado nele, inclusive o histórico de commits, fica visível para qualquer pessoa. Por isso o exemplo embutido e o XML de teste não têm número de nota, fornecedor nem cliente.
 - O XML importado no site é lido só no navegador de quem usa; nada é enviado para servidor.
+- O histórico (opcional) grava dados da nota no navegador do usuário, inclusive o nome do fornecedor. Não sai do computador, mas fica visível para quem usar o mesmo navegador: limpar ao terminar em computador compartilhado.
 - Sem senhas, tokens ou certificados no código.
