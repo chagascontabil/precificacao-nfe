@@ -73,6 +73,7 @@ details[open]>summary::before{content:"−"}
 .kpi.dark.neg strong{color:#ff8f85} /* vermelho claro: o escuro não se lê no fundo azul-marinho */
 .aviso{background:var(--panel);border:1px solid var(--suave);border-inline-start:5px solid var(--borda);border-radius:8px;padding:14px 16px;margin-bottom:18px;display:grid;gap:10px}
 .aviso label{font-weight:700}
+.aviso .dica{margin:0}
 .aviso input{min-height:44px;width:110px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)}
 
 table{border-collapse:collapse;width:100%}
@@ -82,7 +83,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--suave);text-align:right;font-va
 td:first-child{text-align:left;font-weight:600}
 tbody tr:nth-child(even) td{background:var(--panel)}
 .neg{color:var(--alerta);font-weight:700}
-td.pend{text-align:left;font-weight:700;color:var(--tit)}
+td.pend{text-align:left;font-weight:700;color:var(--tit)}td.pend span{display:inline-block;max-width:24ch} /* quebra em duas linhas para não ficar cortado em tela estreita */
 .tag{display:inline-block;font-size:11.5px;font-weight:700;border:1px solid var(--line);border-radius:20px;padding:0 8px;margin-inline-start:6px;color:var(--soft);vertical-align:middle;white-space:nowrap}
 tfoot td{font-weight:700;border-top:2px solid var(--borda);background:none}
 .pv{width:104px;min-height:40px;text-align:right;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg)}
@@ -206,12 +207,13 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
 <section class="res" aria-labelledby="t3">
   <h2 id="t3"><span class="n">3</span>Veja o preço e o lucro</h2>
   <div class="aviso" id="avisoCbs" hidden><p><b>Atenção:</b> desde 1º de janeiro de 2027, o PIS e a COFINS foram substituídos pela CBS. Este cálculo ainda usa as regras de 2026: confirme os preços com o seu contador antes de usar.</p></div>
+  <div class="aviso" id="pend" hidden>
+    <p><b id="pendTxt"></b> A nota não traz o ICMS que a sua empresa paga ao vender esses produtos. Informe a alíquota e clique em "Aplicar": o preço e o lucro aparecem em seguida. Se não souber a alíquota, pergunte ao seu contador.</p>
+    <div class="acoes"><label for="icmsPend">ICMS na venda (%)</label><input id="icmsPend" type="number" step="0.01" min="0" inputmode="decimal"><button id="bPend" class="p">Aplicar</button></div>
+    <p class="dica" id="pendDica" hidden>Já deixamos preenchida a alíquota que você usou da última vez neste computador. Confira e clique em "Aplicar".</p>
+  </div>
   <p id="resumo"></p>
   <div class="kpis" id="kpis"></div>
-  <div class="aviso" id="pend" hidden>
-    <p><b id="pendTxt"></b> A nota não traz o ICMS que a sua empresa paga ao vender esses produtos. Informe a alíquota; se não souber, pergunte ao seu contador.</p>
-    <div class="acoes"><label for="icmsPend">ICMS na venda (%)</label><input id="icmsPend" type="number" step="0.01" min="0" inputmode="decimal"><button id="bPend" class="p">Aplicar</button></div>
-  </div>
   <div class="scroll"><table class="stack" id="tRes">
     <thead><tr><th>Produto</th><th>Quantidade</th><th>Custo por unidade</th><th>Preço de venda</th><th>Impostos da venda</th><th>Imposto sobre o lucro</th><th>Lucro por unidade</th><th>Lucro total</th><th>% de lucro</th></tr></thead>
     <tbody></tbody><tfoot></tfoot>
@@ -342,11 +344,15 @@ function calcular() {
     ['Lucro sobre as vendas', t.receita ? pct(t.ll / t.receita * 100) : '–', t.ll < 0 ? 'neg' : ''],
     ['Produtos com prejuízo', String(t.prejuizo), t.prejuizo ? 'neg' : '']
   ];
+  // Enquanto nenhum produto tem preço (falta o ICMS da venda), os totais zerados ficam escondidos
+  const nada = R.linhas.length > 0 && t.pendentes === R.linhas.length;
+  $('kpis').hidden = nada;
   $('kpis').innerHTML = k.map(([a, b, c]) => `<div class="kpi ${c || ''}"><span>${a}</span><strong>${esc(b)}</strong></div>`).join('');
 
   // Aviso único para os produtos sem o ICMS da venda (compra de outro estado ou de fornecedor do Simples)
   const falta = S.itens.filter(it => Calc.num(it.q) > 0 && semIcms(it)).length;
   $('pend').hidden = !falta;
+  $('pendDica').hidden = !(falta && $('icmsPend').value !== '' && Calc.num($('icmsPend').value) === S.cfg.icmsPend);
   $('pendTxt').textContent = falta === 1 ? 'Falta uma informação para calcular 1 produto.' : `Falta uma informação para calcular ${falta} produtos.`;
 
   // Memória de cálculo do custo de um produto (abre em "ver a conta")
@@ -364,11 +370,11 @@ function calcular() {
     const tags = (l.bonif ? '<span class="tag">bonificação</span>' : '') + (l.bonifQ ? `<span class="tag">+${qtd(l.bonifQ)} de bonificação</span>` : '') + (it && precoDigitado(it) ? '<span class="tag">preço digitado</span>' : '');
     const ini = `<td>${esc(l.nome)}${tags}</td><td>${qtd(l.q)}</td><td>${brl(l.cUn)}<button class="lk" data-conta="${esc(l.id)}" aria-expanded="${aberta}">${aberta ? 'fechar a conta' : 'ver a conta'}</button></td>`;
     const mem = aberta ? conta(l, z) : '';
-    if (l.preco == null) return `<tr class="${z}">${ini}<td colspan="6" class="pend">${esc(l.aviso)}</td></tr>${mem}`;
+    if (l.preco == null) return `<tr class="${z}">${ini}<td colspan="6" class="pend"><span>${esc(l.aviso)}</span></td></tr>${mem}`;
     const neg = l.ll < 0 ? ' class="neg"' : '';
     return `<tr class="${z}">${ini}<td><input class="pv" data-id="${esc(l.id)}" type="number" step="0.01" min="0" inputmode="decimal" value="${l.preco.toFixed(2)}" aria-label="Preço de venda de ${esc(l.nome)}"></td><td>${brl(l.icmsV + l.pcV)}</td><td>${brl(l.irUn)}</td><td${neg}>${brl(l.ll)}</td><td${neg}>${brl(l.ll * l.q)}</td><td${neg}>${pct(l.ll / l.preco * 100)}</td></tr>${mem}`;
   }).join('');
-  $('tRes').tFoot.innerHTML = R.linhas.length ? `<tr><td>Total</td><td></td><td>${brl(t.custo)}</td><td>${brl(t.receita)}</td><td>${brl(t.trib)}</td><td>${brl(t.ir)}</td><td></td><td${t.ll < 0 ? ' class="neg"' : ''}>${brl(t.ll)}</td><td>${t.receita ? pct(t.ll / t.receita * 100) : ''}</td></tr>` : '';
+  $('tRes').tFoot.innerHTML = R.linhas.length && !nada ? `<tr><td>Total</td><td></td><td>${brl(t.custo)}</td><td>${brl(t.receita)}</td><td>${brl(t.trib)}</td><td>${brl(t.ir)}</td><td></td><td${t.ll < 0 ? ' class="neg"' : ''}>${brl(t.ll)}</td><td>${t.receita ? pct(t.ll / t.receita * 100) : ''}</td></tr>` : '';
   $('resNota').textContent = !R.linhas.length ? '' : 'Quer testar outro preço? Digite na coluna "Preço de venda" e veja o lucro mudar. Apague o valor para voltar ao preço sugerido. Para entender um custo, clique em "ver a conta".'
     + (t.prejuizo ? ' Em vermelho: produtos que dão prejuízo nesse preço.' : '') + (t.pendentes ? ' Produtos sem preço calculado ficam fora dos totais.' : '');
   // Avisos do NCM para o contador (alíquota zero de PIS/COFINS pela Lei 10.925/2004)
@@ -402,7 +408,7 @@ function confirmar(btn, acao) {
 function carregar(d) {
   S.contas = new Set(); S.histId = null; // nota nova: o próximo "Salvar no histórico" cria uma entrada
   S.info = d.info; S.itens = d.itens.map(it => ({ vCredICMSSN: 0, vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vIPI: 0, vICMSST: 0, vFCPST: 0, margem: '', precoManual: '', ...it }));
-  $('icmsPend').value = '';
+  $('icmsPend').value = S.cfg.icmsPend ?? ''; // última alíquota usada neste computador: só preenche o campo
   tudo();
 }
 
@@ -441,6 +447,7 @@ function start() {
     const v = $('icmsPend').value;
     if (v === '' || Calc.num(v) < 0) return aviso('Digite a alíquota de ICMS em %, sem o símbolo.');
     S.itens.forEach(it => { if (semIcms(it)) it.icmsVenda = Calc.num(v); });
+    S.cfg.icmsPend = Calc.num(v); guardar();
     renderItens(); calcular(); aviso('Alíquota aplicada. Confira os preços.');
   });
 
