@@ -13,6 +13,7 @@ Versão atual: protótipo de uma página só (HTML + JavaScript puro), sem servi
 | `app/calc.js` | Regras de cálculo (funções puras, sem tela). **É o coração do sistema.** |
 | `app/historico.js` | Histórico de notas salvo no navegador de quem usa (localStorage) |
 | `app/logo.png` | Logomarca negativa (fundo azul-marinho) |
+| `app/icone-32.png`, `app/icone-192.png`, `app/icone-apple.png` | Ícone do sistema (aba do navegador, favoritos e atalho no celular): símbolo oficial da Chagas Contábil, só reduzido, sem redesenho |
 | `.github/workflows/pages.yml` | Publicação automática no GitHub Pages (testa antes de publicar) |
 | `tests/calc.test.js` | Testes automáticos com a NF-e de validação (caso conferido à mão) |
 | `tests/historico.test.js` | Testes automáticos do histórico |
