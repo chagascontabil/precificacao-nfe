@@ -118,3 +118,14 @@ test('margem impossível gera aviso em vez de linha em branco', () => {
   assert.strictEqual(d.linhas[0].preco, null);
   assert.match(d.linhas[0].aviso, /passam de 100%/);
 });
+
+// Regra definida pelo responsável técnico em 17/12/2026.
+test('item com ST (CST 10 e 70): sem crédito de ICMS, custo = valor do produto + ST', () => {
+  for (const cst of ['010', '070']) {
+    const c = Calc.custos(item({ q: 1, cstIcms: cst, vICMSST: 12, icmsVenda: 0 }), { ...CFG, regime: 'pres' });
+    assert.strictEqual(c.credIcms, 0);         // o ICMS próprio de 18,00 destacado não é crédito
+    assert.strictEqual(r2(c.liquido), 112);    // 100,00 + 12,00 de ST
+  }
+  // sem ST (CST 00), o ICMS destacado continua sendo crédito
+  assert.strictEqual(Calc.custos(item({ q: 1 }), { ...CFG, regime: 'pres' }).credIcms, 18);
+});

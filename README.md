@@ -56,7 +56,7 @@ Endereço: https://chagascontabil.github.io/precificacao-nfe/
 
 | Item | Regra |
 |---|---|
-| Crédito de ICMS | ICMS próprio destacado nos CST 00, 10, 20, 51, 70, 90. Item com ST (CST 10, 30, 60, 70; CSOSN 201, 202, 203, 500) não gera crédito. FCP só se marcado. |
+| Crédito de ICMS | ICMS próprio destacado nos CST 00, 20, 51, 90. Item com ST (CST 10, 30, 60, 70; CSOSN 201, 202, 203, 500) não gera crédito, mesmo com ICMS próprio destacado: o custo é o valor do produto mais o ICMS-ST. FCP só se marcado. |
 | Crédito de PIS/COFINS | Só Lucro Real: 1,65% + 7,6% sobre a aquisição sem o ICMS destacado (Lei 14.592/2023) e sem o ICMS-ST. Marcado quando o fornecedor usou CST PIS 01, 02 ou 03. |
 | PIS/COFINS na venda | Desmarcado com CST do fornecedor 04 a 09 (monofásico, alíquota zero etc.) ou, sem CST, NCM de higiene/perfumaria/farmacêutico (Lei 10.147/2000). Base sem o ICMS da venda (Tema 69 STF). |
 | ICMS na venda | Compra interna: alíquota + FCP do fornecedor. Interestadual: em branco, o usuário informa. Item com ST: zero. |
@@ -86,9 +86,9 @@ Além da nota de referência, os testes têm casos pequenos conferidos à mão (
 
 ## Pendências fiscais para confirmar
 
-Pontos encontrados na conferência de 17/12/2026. **Nada foi alterado no cálculo**: aguardam decisão do responsável técnico.
+Pontos encontrados na conferência de 17/12/2026.
 
-1. **CST 10 e 70 (ST com ICMS próprio destacado).** A tela e este README dizem que item com ST não gera crédito de ICMS, mas o cálculo toma o crédito do ICMS próprio destacado nesses dois CST (e não cobra ICMS na venda). Exemplo: item de R$ 100,00 + R$ 12,00 de ST, com R$ 18,00 de ICMS próprio, sai com custo de R$ 94,00 em vez de R$ 112,00. A nota de validação só tem CST 60 e 00, então esse caminho nunca foi conferido.
+1. **CST 10 e 70 (ST com ICMS próprio destacado) — resolvido em 17/12/2026.** Decisão do responsável técnico: não gera crédito; o custo é o valor do produto mais o ST. O cálculo tomava o crédito do ICMS próprio nesses dois CST e foi corrigido. Exemplo: item de R$ 100,00 + R$ 12,00 de ST, com R$ 18,00 de ICMS próprio, saía com custo de R$ 94,00 e agora sai com R$ 112,00. Os resultados da nota de validação não mudam (ela só tem CST 60 e 00).
 2. **Fornecedor do Simples Nacional (CSOSN 101, 102, 103, 300, 400, 900).** A nota não traz alíquota de ICMS; em compra dentro do estado o sistema sugere **0% de ICMS na venda**, o que pode subestimar o imposto. O crédito permitido no CSOSN 101/201 (`vCredICMSSN`) não é lido do XML.
 
 ## Limitações conhecidas

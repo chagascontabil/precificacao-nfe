@@ -6,8 +6,9 @@
 
   // CST de ICMS com ST (cobrado antes ou retido na nota) e CSOSN equivalentes
   const CST_ST = ['10', '30', '60', '70', '201', '202', '203', '500'];
-  // CST de ICMS em que o ICMS próprio destacado gera crédito
-  const CST_CRED = ['00', '10', '20', '51', '70', '90'];
+  // CST de ICMS em que o ICMS próprio destacado gera crédito.
+  // Item com ST (inclusive CST 10 e 70) não gera crédito: o custo é o valor do produto mais o ICMS-ST.
+  const CST_CRED = ['00', '20', '51', '90'];
   // PIS/COFINS do fornecedor: tributado (gera crédito no lucro real)
   const PIS_TRIB = ['01', '02', '03'];
   // Sem incidência na revenda (monofásico, alíquota zero, isenta, sem incidência, suspensão)
@@ -43,7 +44,7 @@
     const vST = num(it.vICMSST) + num(it.vFCPST);
     const mercadoria = vProd - vDesc + vFrete + vSeg + vOutro + vIPI + vST; // valor se fosse comprado
     const pago = bonif ? 0 : mercadoria;
-    const credIcms = CST_CRED.includes(cod(it)) ? num(it.vICMS) + (cfg.credFcp ? num(it.vFCP) : 0) : 0;
+    const credIcms = st ? 0 : CST_CRED.includes(cod(it)) ? num(it.vICMS) + (cfg.credFcp ? num(it.vFCP) : 0) : 0;
     const pisCredita = cfg.regime === 'real' && (it.pcCredito || (bonif && it.pcVenda));
     // Base do crédito de PIS/COFINS: aquisição sem ICMS-ST e sem o ICMS destacado (Lei 14.592/2023)
     const baseCred = Math.max(0, vProd - vDesc + vFrete + vSeg + vOutro + vIPI - num(it.vICMS));
