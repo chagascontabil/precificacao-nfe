@@ -1,0 +1,10 @@
+node_modules/
+*.log
+.env
+# XML e planilhas reais de clientes não entram no repositório (LGPD)
+dados/
+*.xlsx
+# Anotação interna de trabalho; não vai para o repositório público
+PROMPT_CLAUDE_CODE.md
+# Configuração local do Claude Code
+.claude/

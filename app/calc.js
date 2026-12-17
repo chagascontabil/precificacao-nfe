@@ -1,0 +1,142 @@
+/* Chagas Contábil — cálculo de custo líquido, preço de venda e lucro por produto.
+   Funções puras: usadas pela página (index.html) e pelos testes (test.js). */
+(function (root) {
+  const r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
+  const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+
+  // CST de ICMS com ST (cobrado antes ou retido na nota) e CSOSN equivalentes
+  const CST_ST = ['10', '30', '60', '70', '201', '202', '203', '500'];
+  // CST de ICMS em que o ICMS próprio destacado gera crédito
+  const CST_CRED = ['00', '10', '20', '51', '70', '90'];
+  // PIS/COFINS do fornecedor: tributado (gera crédito no lucro real)
+  const PIS_TRIB = ['01', '02', '03'];
+  // Sem incidência na revenda (monofásico, alíquota zero, isenta, sem incidência, suspensão)
+  const PIS_ZERO = ['04', '05', '06', '07', '08', '09'];
+  // NCM de produtos monofásicos usados como apoio quando o CST não define (Lei 10.147/2000)
+  const NCM_MONO = ['3001', '3003', '3004', '3303', '3304', '3305', '3306', '3307', '340111', '340120', '96032100'];
+
+  const ehBonif = cfop => /910$/.test(String(cfop || ''));
+  // código do ICMS sem a origem: "560" -> "60", "0500" -> "500", "60" -> "60"
+  const cod = it => { const c = String(it.cstIcms || '').replace(/\D/g, ''); return c.length >= 3 ? c.slice(1) : c; };
+  const ehST = it => CST_ST.includes(cod(it));
+  const normaliza = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '');
+  const ncmMono = ncm => { const n = String(ncm || '').replace(/\D/g, ''); return NCM_MONO.some(p => n.startsWith(p)); };
+
+  // Sugestões automáticas de cada item na importação
+  function sugerir(it, uf) {
+    const st = ehST(it);
+    const pis = String(it.pisCst || '').padStart(2, '0');
+    let pcVenda;
+    if (PIS_TRIB.includes(pis)) pcVenda = true;
+    else if (PIS_ZERO.includes(pis)) pcVenda = false;
+    else pcVenda = !ncmMono(it.ncm);
+    let icmsVenda = 0;
+    if (!st) icmsVenda = (uf.emit && uf.dest && uf.emit === uf.dest) ? num(it.pICMS) + num(it.pFCP) : null; // interestadual: preencher
+    return { pcVenda, icmsVenda, st };
+  }
+
+  // Custos e créditos de um item (totais do item)
+  function custos(it, cfg) {
+    const bonif = ehBonif(it.cfop);
+    const st = ehST(it);
+    const vProd = num(it.vProd), vDesc = num(it.vDesc), vFrete = num(it.vFrete), vSeg = num(it.vSeg), vOutro = num(it.vOutro), vIPI = num(it.vIPI);
+    const vST = num(it.vICMSST) + num(it.vFCPST);
+    const mercadoria = vProd - vDesc + vFrete + vSeg + vOutro + vIPI + vST; // valor se fosse comprado
+    const pago = bonif ? 0 : mercadoria;
+    const credIcms = CST_CRED.includes(cod(it)) ? num(it.vICMS) + (cfg.credFcp ? num(it.vFCP) : 0) : 0;
+    const pisCredita = cfg.regime === 'real' && (it.pcCredito || (bonif && it.pcVenda));
+    // Base do crédito de PIS/COFINS: aquisição sem ICMS-ST e sem o ICMS destacado (Lei 14.592/2023)
+    const baseCred = Math.max(0, vProd - vDesc + vFrete + vSeg + vOutro + vIPI - num(it.vICMS));
+    const credPisR = pisCredita ? r2(baseCred * cfg.pisReal / 100) + r2(baseCred * cfg.cofReal / 100) : 0;
+    const credPis = bonif ? 0 : credPisR;
+    const liquido = pago - credIcms - credPis;          // custo efetivo
+    const reposicao = mercadoria - credIcms - credPisR;  // custo se tivesse sido comprado (base de preço da bonificação)
+    return { bonif, st, pago, credIcms, credPis, liquido, reposicao };
+  }
+
+  // Monta as linhas de resultado (aplica a regra da bonificação)
+  function linhas(itens, cfg) {
+    let ls = itens.filter(i => num(i.q) > 0).map(it => ({ it, q: num(it.q), ...custos(it, cfg), bonifQ: 0 }));
+    const compras = ls.filter(l => !l.bonif);
+    const chave = it => it.cEAN && it.cEAN !== 'SEM GTIN' ? 'E' + it.cEAN : it.cProd ? 'C' + normaliza(it.cProd) : 'D' + normaliza(it.xProd);
+    const par = l => compras.find(c => chave(c.it) === chave(l.it) || normaliza(c.it.xProd) === normaliza(l.it.xProd));
+    // custo zero: a bonificação usa o mesmo preço-base do produto igual comprado na nota
+    ls.forEach(l => { const a = l.bonif && par(l); if (a) l.reposicao = a.reposicao / a.q * l.q; });
+    if (cfg.bonif === 'diluir') {
+      ls = ls.filter(l => {
+        if (!l.bonif) return true;
+        const alvo = par(l);
+        if (!alvo) return true;
+        alvo.q += l.q; alvo.bonifQ += l.q; alvo.liquido += l.liquido; alvo.credIcms += l.credIcms;
+        alvo.reposicao = alvo.liquido; // preço sobre o custo diluído
+        return false;
+      });
+    }
+    return ls;
+  }
+
+  function precificar(itens, cfg) {
+    const real = cfg.regime === 'real';
+    const pcAliq = real ? (cfg.pisReal + cfg.cofReal) / 100 : (cfg.pisPres + cfg.cofPres) / 100;
+    const irPres = real ? 0 : (cfg.presIr / 100 * (0.15 + (cfg.adicional ? 0.10 : 0)) + cfg.presCs / 100 * 0.09);
+    const out = linhas(itens, cfg).map(l => {
+      const it = l.it;
+      const m = (it.margem === '' || it.margem == null ? cfg.margem : num(it.margem)) / 100;
+      const icms = it.icmsVenda == null || it.icmsVenda === '' ? null : num(it.icmsVenda) / 100;
+      const pc = it.pcVenda ? pcAliq : 0;
+      const cBase = l.reposicao / l.q; // base do preço por unidade
+      const cUn = l.liquido / l.q;     // custo efetivo por unidade
+      let preco = null, aviso = '';
+      if (icms == null) aviso = 'Informe a alíquota de ICMS na venda';
+      else if (cfg.tipo === 'markup') preco = cBase * (1 + m);
+      else if (cfg.tipo === 'margem') preco = m < 1 ? cBase / (1 - m) : null;
+      else { const d = 1 - icms - pc * (1 - icms) - irPres - m; preco = d > 0 ? cBase / d : null; if (d <= 0) aviso = 'Tributos + margem passam de 100%'; }
+      if (preco != null) preco = r2(preco);
+      if (it.precoManual !== '' && it.precoManual != null && num(it.precoManual) > 0) preco = num(it.precoManual);
+      let icmsV = 0, pcV = 0, lai = 0;
+      if (preco != null) {
+        icmsV = preco * icms;
+        pcV = (preco - icmsV) * pc; // ICMS fora da base (Tema 69 STF)
+        lai = preco - icmsV - pcV - cUn;
+      }
+      const irUn = preco == null ? 0 : real ? Math.max(0, lai) * cfg.irReal / 100 : preco * irPres;
+      return { id: it.id, nome: it.xProd, bonif: l.bonif, bonifQ: l.bonifQ, st: l.st, q: l.q, cUn, cBase, preco, icmsV, pcV, lai, irUn, ll: lai - irUn, aviso,
+        credIcms: l.credIcms, credPis: l.credPis, pago: l.pago };
+    });
+    const ok = out.filter(o => o.preco != null);
+    const sum = f => ok.reduce((s, o) => s + f(o) * o.q, 0);
+    const receita = sum(o => o.preco), custo = sum(o => o.cUn), trib = sum(o => o.icmsV + o.pcV), lai = sum(o => o.lai);
+    const ir = real ? Math.max(0, lai) * cfg.irReal / 100 : sum(o => o.irUn); // IR/CS sobre o lucro somado
+    return { linhas: out, tot: { receita, custo, trib, ir, ll: lai - ir, lai, pago: out.reduce((s, o) => s + o.pago, 0),
+      prejuizo: ok.filter(o => o.ll < 0).length, pendentes: out.length - ok.length } };
+  }
+
+  // Leitura do XML da NF-e (recebe um Document já parseado)
+  function lerXml(doc) {
+    const q = (el, tag) => { const x = el.getElementsByTagNameNS ? el.getElementsByTagNameNS('*', tag)[0] : null; return x || el.getElementsByTagName(tag)[0] || null; };
+    const t = (el, tag) => { const x = el && q(el, tag); return x ? x.textContent.trim() : ''; };
+    const all = (el, tag) => Array.from(el.getElementsByTagNameNS ? el.getElementsByTagNameNS('*', tag) : el.getElementsByTagName(tag));
+    const el1 = el => Array.from(el.childNodes).find(n => n.nodeType === 1) || null;
+    const infNFe = q(doc, 'infNFe');
+    if (!infNFe) throw new Error('Arquivo não é um XML de NF-e');
+    const emit = q(infNFe, 'emit'), dest = q(infNFe, 'dest'), ide = q(infNFe, 'ide');
+    const info = { nNF: t(ide, 'nNF'), dhEmi: (t(ide, 'dhEmi') || t(ide, 'dEmi')).slice(0, 10), emit: t(emit, 'xNome'), dest: t(dest, 'xNome'),
+      ufEmit: t(q(emit, 'enderEmit'), 'UF'), ufDest: t(q(dest, 'enderDest'), 'UF'), vNF: num(t(q(infNFe, 'ICMSTot'), 'vNF')) };
+    const itens = all(infNFe, 'det').map((det, i) => {
+      const prod = q(det, 'prod'), imp = q(det, 'imposto');
+      const icmsGrp = q(imp, 'ICMS'); const g = icmsGrp && el1(icmsGrp);
+      const pisGrp = q(imp, 'PIS'); const pg = pisGrp && el1(pisGrp);
+      const orig = t(g, 'orig'), cst = t(g, 'CST') || t(g, 'CSOSN');
+      return { id: 'x' + i + '_' + Date.now(), cProd: t(prod, 'cProd'), cEAN: t(prod, 'cEAN'), xProd: t(prod, 'xProd'), ncm: t(prod, 'NCM'), cfop: t(prod, 'CFOP'),
+        q: num(t(prod, 'qCom')), uCom: t(prod, 'uCom'), vProd: num(t(prod, 'vProd')), vDesc: num(t(prod, 'vDesc')), vFrete: num(t(prod, 'vFrete')),
+        vSeg: num(t(prod, 'vSeg')), vOutro: num(t(prod, 'vOutro')), vIPI: num(t(q(imp, 'IPI') || det, 'vIPI')),
+        cstIcms: (orig || '0') + cst, pICMS: num(t(g, 'pICMS')), vICMS: num(t(g, 'vICMS')), pFCP: num(t(g, 'pFCP')), vFCP: num(t(g, 'vFCP')),
+        vICMSST: num(t(g, 'vICMSST')), vFCPST: num(t(g, 'vFCPST')), pisCst: t(pg, 'CST') };
+    });
+    itens.forEach(it => { const s = sugerir(it, { emit: info.ufEmit, dest: info.ufDest }); it.pcVenda = s.pcVenda; it.pcCredito = PIS_TRIB.includes(String(it.pisCst).padStart(2, '0')) || (!it.pisCst && s.pcVenda); it.icmsVenda = s.icmsVenda; it.margem = ''; it.precoManual = ''; });
+    return { info, itens };
+  }
+
+  const api = { precificar, lerXml, sugerir, custos, ehBonif, ehST, num, r2 };
+  if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
+})(this);

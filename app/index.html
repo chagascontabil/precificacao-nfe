@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preço de venda e lucro por produto</title>
+<meta name="claude:search" content="Calculadora de formação de preço de venda a partir do XML de uma NF-e de compra. Calcula o custo líquido de cada produto descontando créditos de ICMS e PIS/COFINS, aplica margem ou markup, desconta ICMS, PIS/COFINS e IRPJ/CSLL e mostra o lucro líquido por item. Tela azul-marinho e verde-menta com tabela de resultados e parâmetros editáveis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#061433);--ink:light-dark(#052460,#e6edfb);--tit:light-dark(#08267B,#fff);--menta:light-dark(#CAF1CE,#0c2c5e);--panel:light-dark(#f3fbf4,#0a2150);--line:light-dark(#48778B,#3f6b80);--mar:#052460;--verde:#8AE57C;--ceu:#71C7D8;--alerta:light-dark(#b42318,#ff8f85);--soft:light-dark(#48778B,#a9c3d6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{color:var(--tit);font-weight:800;line-height:1.1;margin:0}
+.w{max-width:1240px;margin:0 auto;padding:0 18px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:8px;padding:0 16px;font-weight:700;cursor:pointer;border:2px solid var(--mar);background:var(--bg);color:var(--ink)}
+button.p{background:var(--mar);color:#fff}
+:focus-visible{outline:3px solid var(--ceu);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:700px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:2px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:9em!important;text-align:start!important;background:none!important}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;font-weight:600;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:#052460;color:#fff;padding:22px 0 26px;position:relative}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,#8AE57C,#71C7D8,#08267B)}
+header .w{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
+header img{height:46px;width:auto;display:block}
+header h1{color:#fff;font-size:clamp(26px,4vw,40px)}
+header p{margin:6px 0 0;color:#dfe8f7;max-width:60ch}
+#nfinfo{color:#8AE57C;font-weight:700;margin-top:8px}
+</style>
+<header><div class="w">
+  <div><h1>Preço de venda e lucro por produto</h1>
+  <p>Importe o XML da NF-e de compra, ajuste margem e tributos e veja o preço, os impostos e o lucro líquido de cada item.</p>
+  <div id="nfinfo"></div></div>
+  <img src="logo.png" alt="Chagas Contábil">
+</div></header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:18px 0}
+#drop{flex:1 1 320px;border:2px dashed var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;min-height:56px;cursor:pointer}
+#drop.on{background:var(--menta)}
+#drop b{color:var(--tit)}
+#xml{position:absolute;opacity:0;width:1px;height:1px}
+#msg{flex-basis:100%;font-weight:600;min-height:1.5em}
+#msg.err{color:var(--alerta)}
+</style>
+<section class="w bar">
+  <label id="drop" for="xml"><b>Importar XML da NF-e</b><span>clique ou arraste o arquivo aqui</span></label>
+  <input id="xml" type="file" accept=".xml,text/xml">
+  <button id="bAdd">+ Item manual</button>
+  <button id="bEx">Carregar exemplo</button>
+  <button id="bCopy" class="p">Copiar resultado</button>
+  <div id="msg" role="status"></div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:22px}
+.kpi{background:var(--menta);border-radius:10px;padding:12px 14px}
+.kpi span{display:block;font-size:13px;font-weight:600;color:var(--soft)}
+.kpi strong{display:block;font-size:clamp(20px,2.6vw,28px);font-weight:800;color:var(--tit);line-height:1.2}
+.kpi.dark{background:#052460}.kpi.dark span{color:#CAF1CE}.kpi.dark strong{color:#8AE57C}
+.kpi.neg strong{color:var(--alerta)}
+</style>
+<section class="w kpis" id="kpis"></section>
+
+<style>
+.main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.par{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+.par h2{font-size:20px}
+.par label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.par input,.par select{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)}
+.par .ck{display:flex;gap:10px;align-items:center}
+.par .ck input{width:22px;height:22px;min-height:0}
+.par small{font-weight:400;color:var(--soft);font-size:13px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.only-real,.only-pres{display:contents}
+</style>
+<div class="w main">
+<aside class="par" aria-label="Parâmetros">
+  <h2>Parâmetros</h2>
+  <label>Regime do comprador
+    <select id="regime"><option value="real">Lucro Real</option><option value="pres">Lucro Presumido</option></select></label>
+  <label>Como aplicar a margem
+    <select id="tipo">
+      <option value="markup">Markup sobre o custo (custo × 1+%)</option>
+      <option value="margem">Margem bruta sobre o preço (custo ÷ 1−%)</option>
+      <option value="divisor">Markup divisor: cobre tributos e deixa o %</option>
+    </select><small id="tipoTxt"></small></label>
+  <label>Margem (%)<input id="margem" type="number" step="0.1" inputmode="decimal"></label>
+  <label>Bonificação (CFOP x.910)
+    <select id="bonif"><option value="zero">Custo zero (preço do item igual)</option><option value="diluir">Diluir no produto igual comprado</option></select></label>
+  <label class="ck"><input id="credFcp" type="checkbox">Tomar crédito do FCP na compra</label>
+  <div class="only-real" id="boxReal">
+    <label>IRPJ + CSLL sobre o lucro (%)<input id="irReal" type="number" step="0.01" inputmode="decimal"><small>34% = 15% + adicional 10% + CSLL 9%</small></label>
+    <div class="row2"><label>PIS (%)<input id="pisReal" type="number" step="0.01" inputmode="decimal"></label><label>COFINS (%)<input id="cofReal" type="number" step="0.01" inputmode="decimal"></label></div>
+  </div>
+  <div class="only-pres" id="boxPres" hidden>
+    <div class="row2"><label>PIS (%)<input id="pisPres" type="number" step="0.01" inputmode="decimal"></label><label>COFINS (%)<input id="cofPres" type="number" step="0.01" inputmode="decimal"></label></div>
+    <div class="row2"><label>Presunção IRPJ (%)<input id="presIr" type="number" step="0.01" inputmode="decimal"></label><label>Presunção CSLL (%)<input id="presCs" type="number" step="0.01" inputmode="decimal"></label></div>
+    <label class="ck"><input id="adicional" type="checkbox">Calcular adicional de IRPJ (10%)</label>
+  </div>
+  <button id="bPadrao">Voltar ao padrão</button>
+</aside>
+
+<style>
+.res h2{font-size:24px;margin-bottom:10px}
+table{border-collapse:collapse;width:100%}
+th{background:#052460;color:#fff;font-weight:700;text-align:right;padding:9px 6px;font-size:12.5px;white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;font-size:13.5px}
+td:first-child{text-align:left;font-weight:600}
+tbody tr:nth-child(even) td{background:var(--menta)}
+td.neg,.neg{color:var(--alerta);font-weight:800}
+.tag{display:inline-block;font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:20px;padding:0 7px;margin-inline-start:6px;color:var(--soft);vertical-align:middle}
+tfoot td{font-weight:800;border-top:2px solid #052460;background:none}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+</style>
+<section class="res">
+  <h2 id="resTit">Resultado por produto</h2>
+  <div class="scroll"><table class="stack" id="tRes">
+    <thead><tr><th>Produto</th><th>Qtd</th><th>Custo líq./un</th><th>Preço venda</th><th>ICMS venda</th><th>PIS/COF venda</th><th>IRPJ/CSLL</th><th>Lucro líq./un</th><th>Lucro total</th><th>Margem líq.</th></tr></thead>
+    <tbody></tbody><tfoot></tfoot>
+  </table></div>
+  <p class="note" id="resNota"></p>
+</section>
+</div>
+
+<style>
+.itens{margin-top:34px}
+.itens h2{font-size:24px}
+.itens p{margin:6px 0 12px;max-width:80ch}
+#tIt input{min-height:40px;border:1px solid var(--line);border-radius:6px;padding:0 6px;background:var(--bg);width:100%;font-size:15px}
+#tIt input[type=checkbox]{width:22px;height:22px;min-height:0}
+#tIt td{text-align:left;padding:5px 4px;vertical-align:middle}
+#tIt td.n input{text-align:right;width:84px}
+#tIt td.d input{min-width:220px}
+#tIt th{text-align:left}
+#tIt td:nth-child(2) input,#tIt td:nth-child(3) input{min-width:68px}
+#tIt button{min-height:40px;padding:0 10px;border-width:1px}
+@media(max-width:700px){#tIt td.n input{width:100%}#tIt td.d input{min-width:0}}
+</style>
+<section class="w itens">
+  <h2>Itens da nota</h2>
+  <p>Confira o que veio do XML. Os campos de venda (ICMS na venda, PIS/COFINS na venda, margem e preço manual) podem ser ajustados por item; margem em branco usa a dos parâmetros.</p>
+  <div class="scroll"><table class="stack" id="tIt">
+    <thead><tr><th>Produto</th><th>CFOP</th><th>CST ICMS</th><th>Qtd</th><th>Valor total</th><th>ICMS dest.</th><th>FCP</th><th>IPI</th><th>ICMS-ST</th><th>Crédito PIS/COF</th><th>ICMS venda %</th><th>PIS/COF venda</th><th>Margem %</th><th>Preço manual</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<style>
+.prem{margin:34px auto 0;padding-bottom:40px}
+.prem details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.prem summary{font-weight:800;color:var(--tit);cursor:pointer;min-height:32px}
+.prem li{margin:6px 0}
+footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px}
+</style>
+<section class="w prem">
+  <details open>
+    <summary>Como o cálculo é feito</summary>
+    <ul>
+      <li><b>Custo líquido</b> = valor do item + frete, seguro, outras despesas, IPI e ICMS-ST − desconto − créditos. Bonificação (CFOP x.910) não tem valor pago; se tiver ICMS destacado, o custo fica negativo (é o crédito de ICMS que ela gera).</li>
+      <li><b>Crédito de ICMS:</b> ICMS próprio destacado nos CST 00, 10, 20, 51, 70 e 90 (inclusive na bonificação). Item com ST (CST 10, 30, 60, 70 ou CSOSN 201, 202, 203, 500) não gera crédito e não tem ICMS na venda. O FCP só entra no crédito se marcado.</li>
+      <li><b>Crédito de PIS/COFINS</b> (só Lucro Real): 1,65% + 7,6% sobre o valor de aquisição sem o ICMS destacado (Lei 14.592/2023) e sem o ICMS-ST. Na importação, é marcado quando o fornecedor tributou (CST 01, 02, 03).</li>
+      <li><b>PIS/COFINS na venda:</b> desmarcado quando o fornecedor usou CST 04 a 09 (monofásico, alíquota zero, isenção, suspensão) ou, sem esse dado, quando o NCM é de higiene, perfumaria ou farmacêutico (Lei 10.147/2000). Base sem o ICMS da venda (Tema 69 do STF).</li>
+      <li><b>ICMS na venda:</b> em compra dentro do estado, a mesma alíquota + FCP do fornecedor. Em compra interestadual o campo fica vazio para você informar a alíquota interna.</li>
+      <li><b>IRPJ/CSLL:</b> no Lucro Real, sobre o lucro de cada item (sem imposto quando há prejuízo); no total, sobre o lucro somado. No Presumido, presunção sobre a receita.</li>
+      <li><b>IBS/CBS de 2026</b> não entram: são informativos neste ano de teste. Não inclui despesas operacionais (folha, aluguel, energia).</li>
+    </ul>
+    <p class="note">Os dados do XML ficam só neste navegador; nada é enviado para fora. A conferência fiscal de cada caso continua sendo do responsável técnico.</p>
+  </details>
+</section>
+<footer><div class="w">Chagas Contábil · contato@chagascontabil.com.br · (79) 99816-1738</div></footer>
+
+<script src="calc.js"></script>
+<script>
+{
+const EXEMPLO = { info: { nNF: '', dhEmi: '2026-12-16', emit: 'Exemplo de validação', dest: '', ufEmit: 'SE', ufDest: 'SE', vNF: 2248.11 }, itens: [{"id":"s1","cProd":"ABS.SEMP.LIVRE ESP.ADAPT S/AB SUAVE","xProd":"ABS.SEMP.LIVRE ESP.ADAPT S/AB SUAVE","ncm":"96190000","cfop":"5405","q":144,"vProd":496.8,"cstIcms":"560","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"01","pcVenda":true,"pcCredito":true,"icmsVenda":0},{"id":"s2","cProd":"LV8PG7","xProd":"ABS.SEMP.LIVRE ESP.C/AB SUAVE LV8PG7","ncm":"96190000","cfop":"5405","q":144,"vProd":446.4,"cstIcms":"560","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"01","pcVenda":true,"pcCredito":true,"icmsVenda":0},{"id":"s3","cProd":"LV8PG7","xProd":"ABS.SEMP.LIVRE ESP.C/AB SUAVE LV8PG7","ncm":"96190000","cfop":"5910","q":5,"vProd":19,"cstIcms":"560","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"49","pcVenda":true,"pcCredito":false,"icmsVenda":0},{"id":"s4","cProd":"ABS.SEMP.LIVRE NOT.C/AB TOQ.SUAVE","xProd":"ABS.SEMP.LIVRE NOT.C/AB TOQ.SUAVE","ncm":"96190000","cfop":"5405","q":48,"vProd":321.6,"cstIcms":"560","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"01","pcVenda":true,"pcCredito":true,"icmsVenda":0},{"id":"s5","cProd":"ENX BUCAL LISTERINE COOL MINT 250ML","xProd":"ENX BUCAL LISTERINE COOL MINT 250ML","ncm":"33069000","cfop":"5910","q":1,"vProd":19.49,"cstIcms":"060","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"49","pcVenda":false,"pcCredito":false,"icmsVenda":0},{"id":"s6","cProd":"ENX BUCAL LISTERINE COOL MINT 500ML","xProd":"ENX BUCAL LISTERINE COOL MINT 500ML","ncm":"33069000","cfop":"5405","q":12,"vProd":198,"cstIcms":"060","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":0},{"id":"s7","cProd":"ENX BUCAL LISTERINE COOL MINT ZERO 500ML","xProd":"ENX BUCAL LISTERINE COOL MINT ZERO 500ML","ncm":"33069000","cfop":"5405","q":12,"vProd":198,"cstIcms":"060","pICMS":0,"vICMS":0,"pFCP":0,"vFCP":0,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":0},{"id":"s8","cProd":"OLEO MAGICO ABACATE NUTRITIVO 45ML","xProd":"OLEO MAGICO ABACATE NUTRITIVO 45ML","ncm":"33059000","cfop":"5102","q":12,"vProd":158.64,"cstIcms":"000","pICMS":25,"vICMS":39.66,"pFCP":1,"vFCP":1.59,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":26},{"id":"s9","cProd":"OLEO MAGICO JOJOBA 45ML DABELLE","xProd":"OLEO MAGICO JOJOBA 45ML DABELLE","ncm":"33059000","cfop":"5102","q":12,"vProd":180.96,"cstIcms":"000","pICMS":25,"vICMS":45.24,"pFCP":1,"vFCP":1.81,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":26},{"id":"s10","cProd":"OLEO MAGICO RICINO 45ML DABELLE","xProd":"OLEO MAGICO RICINO 45ML DABELLE","ncm":"33059000","cfop":"5910","q":2,"vProd":28.26,"cstIcms":"000","pICMS":25,"vICMS":7.07,"pFCP":1,"vFCP":0.28,"pisCst":"49","pcVenda":false,"pcCredito":false,"icmsVenda":26},{"id":"s11","cProd":"OLEO REPAR.DABELLE OLEO MAGICO 45ML","xProd":"OLEO REPAR.DABELLE OLEO MAGICO 45ML","ncm":"33059000","cfop":"5102","q":12,"vProd":180.96,"cstIcms":"000","pICMS":25,"vICMS":45.24,"pFCP":1,"vFCP":1.81,"pisCst":"04","pcVenda":false,"pcCredito":false,"icmsVenda":26}] };
+const PADRAO = { regime: 'real', tipo: 'markup', margem: 25, bonif: 'zero', credFcp: false, irReal: 34, pisReal: 1.65, cofReal: 7.6, pisPres: 0.65, cofPres: 3, presIr: 8, presCs: 12, adicional: true };
+const CAMPOS = ['regime', 'tipo', 'margem', 'bonif', 'credFcp', 'irReal', 'pisReal', 'cofReal', 'pisPres', 'cofPres', 'presIr', 'presCs', 'adicional'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = n => n == null || !isFinite(n) ? '–' : (Calc.r2(n) === 0 ? 0 : Calc.r2(n)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = n => !isFinite(n) ? '–' : brl(n) + '%';
+const dataBR = s => s ? s.split('-').reverse().join('/') : '';
+let S;
+
+function guardar() { try { localStorage.setItem('chagas-preco-cfg', JSON.stringify(S.cfg)); } catch (e) {} }
+function msg(t, err) { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; }
+
+function cfgParaTela() {
+  CAMPOS.forEach(k => { const e = $(k); if (e.type === 'checkbox') e.checked = !!S.cfg[k]; else e.value = S.cfg[k]; });
+  telaRegime();
+}
+function telaRegime() {
+  const real = S.cfg.regime === 'real';
+  $('boxReal').hidden = !real; $('boxPres').hidden = real;
+  $('boxReal').style.display = real ? 'contents' : 'none'; $('boxPres').style.display = real ? 'none' : 'contents';
+  $('tipoTxt').textContent = { markup: 'Preço = custo × (1 + margem). Os tributos da venda saem da margem.', margem: 'Preço = custo ÷ (1 − margem). Os tributos da venda saem da margem.', divisor: 'Preço = custo ÷ (1 − ICMS − PIS/COFINS − margem): sobra a margem antes do IRPJ/CSLL.' }[S.cfg.tipo];
+}
+
+function renderInfo() {
+  const i = S.info || {};
+  // sem número (exemplo anonimizado ou itens manuais), mostra só o que houver
+  const partes = [i.nNF && 'NF-e ' + i.nNF, i.dhEmi && dataBR(i.dhEmi), (i.emit || '') + (i.dest ? ' → ' + i.dest : ''), i.vNF && 'total R$ ' + brl(i.vNF)];
+  $('nfinfo').textContent = partes.filter(Boolean).join(' · ') || 'Nenhuma nota carregada';
+}
+
+function renderItens() {
+  const num = (it, f, step) => `<td class="n"><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" type="number" step="${step || '0.01'}" inputmode="decimal" value="${it[f] == null ? '' : esc(it[f])}"></td>`;
+  const txt = (it, f, cls) => `<td class="${cls || ''}"><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" value="${esc(it[f])}"></td>`;
+  const ck = (it, f) => `<td><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" type="checkbox"${it[f] ? ' checked' : ''} aria-label="${f}"></td>`;
+  $('tIt').tBodies[0].innerHTML = S.itens.map(it => `<tr>${txt(it, 'xProd', 'd')}${txt(it, 'cfop')}${txt(it, 'cstIcms')}${num(it, 'q', '0.0001')}${num(it, 'vProd')}${num(it, 'vICMS')}${num(it, 'vFCP')}${num(it, 'vIPI')}${num(it, 'vICMSST')}${ck(it, 'pcCredito')}${num(it, 'icmsVenda')}${ck(it, 'pcVenda')}${num(it, 'margem', '0.1')}${num(it, 'precoManual')}<td><button data-del="${esc(it.id)}" aria-label="Excluir item">Excluir</button></td></tr>`).join('') || '<tr><td colspan="15">Nenhum item. Importe um XML ou inclua um item manual.</td></tr>';
+}
+
+function calcular() {
+  const R = Calc.precificar(S.itens, S.cfg);
+  const t = R.tot;
+  const real = S.cfg.regime === 'real';
+  const k = [
+    ['Receita de venda', 'R$ ' + brl(t.receita)],
+    ['Custo líquido', 'R$ ' + brl(t.custo)],
+    ['ICMS + PIS/COFINS venda', 'R$ ' + brl(t.trib)],
+    ['IRPJ + CSLL', 'R$ ' + brl(t.ir)],
+    ['Lucro líquido', 'R$ ' + brl(t.ll), 'dark' + (t.ll < 0 ? ' neg' : '')],
+    ['Margem líquida', t.receita ? pct(t.ll / t.receita * 100) : '–', t.ll < 0 ? 'neg' : ''],
+    ['Itens com prejuízo', String(t.prejuizo), t.prejuizo ? 'neg' : '']
+  ];
+  $('kpis').innerHTML = k.map(([a, b, c]) => `<div class="kpi ${c || ''}"><span>${a}</span><strong>${esc(b)}</strong></div>`).join('');
+  $('tRes').tBodies[0].innerHTML = R.linhas.map(l => {
+    const tags = (l.bonif ? '<span class="tag">bonificação</span>' : '') + (l.bonifQ ? `<span class="tag">+${brl(l.bonifQ).replace(',00', '')} bonif.</span>` : '') + (l.st ? '<span class="tag">ST</span>' : '');
+    if (l.preco == null) return `<tr><td>${esc(l.nome)}${tags}</td><td>${brl(l.q).replace(',00', '')}</td><td>${brl(l.cUn)}</td><td colspan="7" class="neg">${esc(l.aviso)}</td></tr>`;
+    const neg = l.ll < 0 ? ' class="neg"' : '';
+    return `<tr><td>${esc(l.nome)}${tags}</td><td>${brl(l.q).replace(',00', '')}</td><td>${brl(l.cUn)}</td><td><b>${brl(l.preco)}</b></td><td>${brl(l.icmsV)}</td><td>${brl(l.pcV)}</td><td>${brl(l.irUn)}</td><td${neg}>${brl(l.ll)}</td><td${neg}>${brl(l.ll * l.q)}</td><td${neg}>${pct(l.ll / l.preco * 100)}</td></tr>`;
+  }).join('');
+  $('tRes').tFoot.innerHTML = R.linhas.length ? `<tr><td>Total</td><td></td><td>${brl(t.custo)}</td><td>${brl(t.receita)}</td><td colspan="2">${brl(t.trib)}</td><td>${brl(t.ir)}</td><td></td><td${t.ll < 0 ? ' class="neg"' : ''}>${brl(t.ll)}</td><td>${t.receita ? pct(t.ll / t.receita * 100) : ''}</td></tr>` : '';
+  $('resNota').textContent = (real ? 'IRPJ/CSLL por item sobre o lucro do item; no total, sobre o lucro somado (o prejuízo de um item abate o lucro dos outros). ' : 'IRPJ/CSLL pela presunção sobre a receita. ') +
+    `Valor pago ao fornecedor (sem bonificação): R$ ${brl(t.pago)}.` + (t.pendentes ? ` ${t.pendentes} item(ns) sem alíquota de ICMS na venda ficaram fora do total.` : '');
+  S.R = R;
+}
+
+function tudo() { renderInfo(); renderItens(); calcular(); }
+
+function carregar(d) {
+  S.info = d.info; S.itens = d.itens.map(it => ({ vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vIPI: 0, vICMSST: 0, vFCPST: 0, margem: '', precoManual: '', ...it }));
+  tudo();
+}
+
+function start(saved) {
+  let cfg = { ...PADRAO };
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem('chagas-preco-cfg') || '{}')); } catch (e) {}
+  S = { cfg, info: null, itens: [] };
+  if (saved && saved.itens) { S.cfg = { ...PADRAO, ...saved.cfg }; S.info = saved.info; S.itens = saved.itens; tudo(); msg('Trabalho anterior restaurado.'); }
+  else { carregar(structuredClone(EXEMPLO)); msg('Exemplo de validação carregado (nota anonimizada). Importe um XML para calcular outra nota.'); }
+  cfgParaTela();
+
+  CAMPOS.forEach(k => $(k).addEventListener('input', e => {
+    const el = e.target; S.cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Calc.num(el.value) : el.value;
+    telaRegime(); guardar(); calcular();
+  }));
+  $('bPadrao').addEventListener('click', () => { S.cfg = { ...PADRAO }; cfgParaTela(); guardar(); calcular(); });
+
+  $('tIt').addEventListener('input', e => {
+    const el = e.target, it = S.itens.find(i => i.id === el.dataset.id); if (!it) return;
+    const f = el.dataset.f;
+    it[f] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : Calc.num(el.value)) : el.value;
+    calcular();
+  });
+  $('tIt').addEventListener('click', e => {
+    const id = e.target.dataset && e.target.dataset.del; if (!id) return;
+    S.itens = S.itens.filter(i => i.id !== id); renderItens(); calcular();
+  });
+  $('bAdd').addEventListener('click', () => {
+    S.itens.push({ id: 'm' + Date.now(), xProd: 'NOVO ITEM', cfop: '5102', cstIcms: '000', q: 1, vProd: 0, vICMS: 0, vFCP: 0, vIPI: 0, vICMSST: 0, vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vFCPST: 0, pcCredito: true, pcVenda: true, icmsVenda: '', margem: '', precoManual: '' });
+    if (!S.info) S.info = { nNF: '', emit: 'Itens manuais' };
+    renderItens(); calcular(); msg('Item incluído no fim da lista "Itens da nota".');
+  });
+  $('bEx').addEventListener('click', () => { carregar(structuredClone(EXEMPLO)); msg('Exemplo de validação carregado.'); });
+
+  const ler = f => {
+    if (!f) return;
+    f.text().then(txt => {
+      const doc = new DOMParser().parseFromString(txt, 'text/xml');
+      if (doc.getElementsByTagName('parsererror').length) throw new Error('XML inválido');
+      const d = Calc.lerXml(doc);
+      if (!d.itens.length) throw new Error('Nenhum item encontrado no XML');
+      carregar(d);
+      const falta = d.itens.filter(i => i.icmsVenda == null).length;
+      msg(`NF-e ${d.info.nNF} importada: ${d.itens.length} itens.` + (falta ? ` Informe o ICMS na venda de ${falta} item(ns) (compra interestadual).` : ''), !!falta);
+    }).catch(err => msg('Não foi possível ler o arquivo: ' + err.message, true));
+  };
+  $('xml').addEventListener('change', e => { ler(e.target.files[0]); e.target.value = ''; });
+  const dz = $('drop');
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('on'); }));
+  dz.addEventListener('drop', e => ler(e.dataTransfer.files[0]));
+
+  $('bCopy').addEventListener('click', () => {
+    const R = S.R; if (!R) return;
+    const n = v => v == null ? '' : brl(v);
+    const linhas = [['Produto', 'Qtd', 'Custo líq./un', 'Preço venda', 'ICMS venda', 'PIS/COF venda', 'IRPJ/CSLL', 'Lucro líq./un', 'Lucro total', 'Margem líq. %'].join('\t')]
+      .concat(R.linhas.map(l => [l.nome + (l.bonif ? ' (BONIFICAÇÃO)' : ''), brl(l.q), n(l.cUn), n(l.preco), n(l.icmsV), n(l.pcV), n(l.irUn), n(l.ll), n(l.preco == null ? null : l.ll * l.q), l.preco ? brl(l.ll / l.preco * 100) : ''].join('\t')))
+      .concat([['TOTAL', '', brl(R.tot.custo), brl(R.tot.receita), '', brl(R.tot.trib), brl(R.tot.ir), '', brl(R.tot.ll), R.tot.receita ? brl(R.tot.ll / R.tot.receita * 100) : ''].join('\t')]);
+    navigator.clipboard.writeText(linhas.join('\n')).then(() => msg('Resultado copiado. Cole no Excel ou no e-mail.'), () => msg('O navegador não deixou copiar. Selecione a tabela e copie manualmente.', true));
+  });
+
+  window.claude?.hot?.snapshot?.(() => ({ cfg: S.cfg, info: S.info, itens: S.itens }));
+}
+
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
+}
+</script>
+</body>
+</html>

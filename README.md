@@ -1,0 +1,72 @@
+# Precificação a partir da NF-e — Chagas Contábil
+
+Sistema que lê o XML da NF-e de compra, calcula o **custo líquido** de cada produto (descontando os créditos de ICMS e PIS/COFINS), aplica a **margem** e os **tributos sobre o faturamento** e mostra o **lucro líquido por produto**.
+
+Versão atual: protótipo de uma página só (HTML + JavaScript puro), sem servidor. O XML é lido no navegador e nada sai do computador de quem usa.
+
+## Estrutura
+
+| Caminho | O que é |
+|---|---|
+| `app/index.html` | Tela: importação do XML, parâmetros, resultado e itens editáveis |
+| `app/calc.js` | Regras de cálculo (funções puras, sem tela). **É o coração do sistema.** |
+| `app/logo.png` | Logomarca negativa (fundo azul-marinho) |
+| `tests/calc.test.js` | Testes automáticos com a NF-e de validação (caso conferido à mão) |
+| `tests/nfe-exemplo.xml` | XML de teste montado a partir do DANFE, anonimizado: sem fornecedor, sem cliente e com número de nota fictício (000001). Os valores são os da nota conferida. |
+
+## Como usar
+
+```bash
+npm install      # só para os testes
+npm test         # roda a validação
+npm start        # abre o app em http://localhost:8080
+```
+
+Ou abra `app/index.html` direto no navegador.
+
+## Regras de cálculo
+
+**Custo líquido** = valor do item + frete + seguro + outras despesas + IPI + ICMS-ST − desconto − créditos.
+
+| Item | Regra |
+|---|---|
+| Crédito de ICMS | ICMS próprio destacado nos CST 00, 10, 20, 51, 70, 90. Item com ST (CST 10, 30, 60, 70; CSOSN 201, 202, 203, 500) não gera crédito. FCP só se marcado. |
+| Crédito de PIS/COFINS | Só Lucro Real: 1,65% + 7,6% sobre a aquisição sem o ICMS destacado (Lei 14.592/2023) e sem o ICMS-ST. Marcado quando o fornecedor usou CST PIS 01, 02 ou 03. |
+| PIS/COFINS na venda | Desmarcado com CST do fornecedor 04 a 09 (monofásico, alíquota zero etc.) ou, sem CST, NCM de higiene/perfumaria/farmacêutico (Lei 10.147/2000). Base sem o ICMS da venda (Tema 69 STF). |
+| ICMS na venda | Compra interna: alíquota + FCP do fornecedor. Interestadual: em branco, o usuário informa. Item com ST: zero. |
+| Bonificação (CFOP x.910) | Custo zero (preço igual ao do produto comprado) ou diluída no produto igual. O ICMS destacado na bonificação é crédito. |
+| IRPJ/CSLL | Lucro Real: % sobre o lucro (padrão 34%); no total, sobre o lucro somado. Presumido: presunção 8% IRPJ e 12% CSLL sobre a receita, com adicional opcional. |
+| IBS/CBS 2026 | Não entram (ano de teste, informativo). |
+
+**Formas de aplicar a margem:**
+- Markup sobre o custo: `preço = custo × (1 + m)`.
+- Margem bruta sobre o preço: `preço = custo ÷ (1 − m)`.
+- Markup divisor: `preço = custo ÷ (1 − ICMS − PIS/COFINS × (1 − ICMS) − IR presumido − m)`. Sobra a margem `m` antes do IRPJ/CSLL.
+
+## Validação
+
+Caso de referência: NF-e de compra de 16/12/2026, Lucro Real, conferida manualmente. O número da nota, o fornecedor e o cliente não aparecem no repositório nem no site; os valores são os mesmos.
+
+| Conferência | Esperado | Resultado |
+|---|---|---|
+| Total dos produtos | R$ 2.248,11 | ok |
+| Valor pago (duplicatas 2 × R$ 1.090,68) | R$ 2.181,36 | ok |
+| Custo líquido total | R$ 1.927,14 | ok |
+| Markup 25%: lucro líquido | R$ 192,10 (3 itens com prejuízo) | ok |
+| Markup divisor 25%: óleo abacate | R$ 20,23, margem 25% antes do IR | ok |
+| Bonificação diluída LV8PG7 | 149 un a R$ 2,72 | ok |
+
+## Limitações conhecidas
+
+- Simples Nacional não está coberto.
+- Uma nota por vez; não guarda histórico nem cadastro de empresas.
+- A classificação de PIS/COFINS depende do CST do fornecedor; conferir item a item.
+- Não inclui despesas operacionais.
+- A conferência fiscal de cada caso continua sendo do responsável técnico.
+
+## Segurança e LGPD
+
+- Nenhum XML, planilha ou dado real de cliente entra no repositório (ver `.gitignore`).
+- O repositório é **público** (decisão de 17/12/2026, para publicar pelo GitHub Pages no plano gratuito). Tudo o que for gravado nele, inclusive o histórico de commits, fica visível para qualquer pessoa. Por isso o exemplo embutido e o XML de teste não têm número de nota, fornecedor nem cliente.
+- O XML importado no site é lido só no navegador de quem usa; nada é enviado para servidor.
+- Sem senhas, tokens ou certificados no código.

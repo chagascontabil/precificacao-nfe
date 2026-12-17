@@ -1,0 +1,13 @@
+{
+  "name": "precificacao-nfe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chagas Contábil — preço de venda e lucro por produto a partir do XML da NF-e de compra",
+  "scripts": {
+    "test": "node --test tests/calc.test.js",
+    "start": "npx --yes http-server app -p 8080 -c-1"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "0.8.10"
+  }
+}
