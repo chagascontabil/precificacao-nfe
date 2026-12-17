@@ -240,9 +240,9 @@ function calcular() {
     if (l.preco == null) return `<tr><td>${esc(l.nome)}${tags}</td><td>${brl(l.q).replace(',00', '')}</td><td>${brl(l.cUn)}</td><td colspan="7" class="neg">${esc(l.aviso)}</td></tr>`;
     const neg = l.ll < 0 ? ' class="neg"' : '';
     return `<tr><td>${esc(l.nome)}${tags}</td><td>${brl(l.q).replace(',00', '')}</td><td>${brl(l.cUn)}</td><td><b>${brl(l.preco)}</b></td><td>${brl(l.icmsV)}</td><td>${brl(l.pcV)}</td><td>${brl(l.irUn)}</td><td${neg}>${brl(l.ll)}</td><td${neg}>${brl(l.ll * l.q)}</td><td${neg}>${pct(l.ll / l.preco * 100)}</td></tr>`;
-  }).join('');
+  }).join('') || '<tr><td colspan="10">Nenhum produto. Importe um XML ou inclua um item manual.</td></tr>';
   $('tRes').tFoot.innerHTML = R.linhas.length ? `<tr><td>Total</td><td></td><td>${brl(t.custo)}</td><td>${brl(t.receita)}</td><td colspan="2">${brl(t.trib)}</td><td>${brl(t.ir)}</td><td></td><td${t.ll < 0 ? ' class="neg"' : ''}>${brl(t.ll)}</td><td>${t.receita ? pct(t.ll / t.receita * 100) : ''}</td></tr>` : '';
-  $('resNota').textContent = (real ? 'IRPJ/CSLL por item sobre o lucro do item; no total, sobre o lucro somado (o prejuízo de um item abate o lucro dos outros). ' : 'IRPJ/CSLL pela presunção sobre a receita. ') +
+  $('resNota').textContent = !R.linhas.length ? '' : (real ? 'IRPJ/CSLL por item sobre o lucro do item; no total, sobre o lucro somado (o prejuízo de um item abate o lucro dos outros). ' : 'IRPJ/CSLL pela presunção sobre a receita. ') +
     `Valor pago ao fornecedor (sem bonificação): R$ ${brl(t.pago)}.` + (t.pendentes ? ` ${t.pendentes} item(ns) sem alíquota de ICMS na venda ficaram fora do total.` : '');
   S.R = R;
 }
@@ -259,7 +259,7 @@ function start(saved) {
   try { Object.assign(cfg, JSON.parse(localStorage.getItem('chagas-preco-cfg') || '{}')); } catch (e) {}
   S = { cfg, info: null, itens: [] };
   if (saved && saved.itens) { S.cfg = { ...PADRAO, ...saved.cfg }; S.info = saved.info; S.itens = saved.itens; tudo(); msg('Trabalho anterior restaurado.'); }
-  else { carregar(structuredClone(EXEMPLO)); msg('Exemplo de validação carregado (nota anonimizada). Importe um XML para calcular outra nota.'); }
+  else { tudo(); msg('Importe o XML de uma NF-e de compra para começar, ou clique em "Carregar exemplo".'); } // começa em branco
   cfgParaTela();
 
   CAMPOS.forEach(k => $(k).addEventListener('input', e => {
@@ -283,7 +283,7 @@ function start(saved) {
     if (!S.info) S.info = { nNF: '', emit: 'Itens manuais' };
     renderItens(); calcular(); msg('Item incluído no fim da lista "Itens da nota".');
   });
-  $('bEx').addEventListener('click', () => { carregar(structuredClone(EXEMPLO)); msg('Exemplo de validação carregado.'); });
+  $('bEx').addEventListener('click', () => { carregar(structuredClone(EXEMPLO)); msg('Exemplo de validação carregado (nota anonimizada).'); });
 
   const ler = f => {
     if (!f) return;

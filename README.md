@@ -25,6 +25,12 @@ npm start        # abre o app em http://localhost:8080
 
 Ou abra `app/index.html` direto no navegador.
 
+Na tela:
+
+1. A página abre **em branco**. Importe o XML da NF-e de compra (clique em "Importar XML da NF-e" ou arraste o arquivo) ou inclua itens manuais.
+2. "Carregar exemplo" traz a nota de validação anonimizada (lucro líquido de R$ 192,10 com markup de 25%).
+3. Ajuste os parâmetros à esquerda e, se precisar, os campos de cada item em "Itens da nota".
+
 ## Site publicado
 
 Endereço: https://chagascontabil.github.io/precificacao-nfe/
