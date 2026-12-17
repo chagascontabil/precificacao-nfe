@@ -192,3 +192,40 @@ test('memória de cálculo: as parcelas somadas dão o custo de cada produto', (
   assert.strictEqual(dil.mem.q, 149);
   assert.strictEqual(dil.mem.bonifQ, 5);
 });
+
+// Lista conferida no texto da Lei 10.925/2004, art. 1º (Planalto), em 17/12/2026.
+test('NCM: leitura do XML e alíquota zero de PIS/COFINS pela Lei 10.925/2004', () => {
+  // a nota de validação traz NCM de 8 dígitos e CST de PIS em todos os itens
+  assert.strictEqual(itens.every(i => /^\d{8}$/.test(i.ncm)), true);
+  assert.strictEqual(itens.every(i => /^\d{2}$/.test(i.pisCst)), true);
+  assert.strictEqual(Calc.fmtNcm('17011400'), '1701.14.00');
+
+  // açúcar: só os dois códigos do inciso XXII
+  assert.deepStrictEqual(Calc.ncmZero('17011400'), { certo: true, base: 'Lei 10.925/2004, art. 1º, XXII', nome: 'açúcar', cond: '' });
+  assert.strictEqual(Calc.ncmZero('1701.99.00').certo, true);
+  assert.strictEqual(Calc.ncmZero('17011300'), null);
+  // outros incisos definidos só pelo NCM
+  assert.strictEqual(Calc.ncmZero('15079011').base, 'Lei 10.925/2004, art. 1º, XXIII'); // óleo de soja
+  assert.strictEqual(Calc.ncmZero('15159090'), null);   // posição 15.15 não está na lei
+  assert.strictEqual(Calc.ncmZero('09012100').certo, true);  // café
+  assert.strictEqual(Calc.ncmZero('48181000').certo, true);  // papel higiênico
+  assert.strictEqual(Calc.ncmZero('03021100').certo, true);  // peixes, posição 03.02
+  assert.strictEqual(Calc.ncmZero('03029000'), null);        // exceção expressa do inciso XX
+  // incisos com condição além do NCM: o sistema só avisa
+  assert.strictEqual(Calc.ncmZero('34011190').certo, false);
+  assert.strictEqual(Calc.ncmZero('19021100').certo, false);
+  // NCM incompleto ou vazio não é reconhecido
+  assert.strictEqual(Calc.ncmZero('1701'), null);
+  assert.strictEqual(Calc.ncmZero(''), null);
+
+  // na importação: NCM com alíquota zero tira o PIS/COFINS da venda mesmo com CST 01 do fornecedor
+  const uf = { emit: 'SP', dest: 'SE' };
+  assert.strictEqual(Calc.sugerir({ ncm: '17011400', pisCst: '01', cstIcms: '000' }, uf).pcVenda, false);
+  assert.strictEqual(Calc.sugerir({ ncm: '17011300', pisCst: '01', cstIcms: '000' }, uf).pcVenda, true);
+  assert.strictEqual(Calc.sugerir({ ncm: '34011190', pisCst: '01', cstIcms: '000' }, uf).pcVenda, true); // condição: só avisa
+  // avisos para o contador
+  assert.match(Calc.avisoNcm({ ncm: '17011400', pisCst: '01' }), /NCM 1701\.14\.00 \(açúcar\): alíquota zero.*XXII.*CST 01.*crédito da compra foi mantido/);
+  assert.match(Calc.avisoNcm({ ncm: '34011190', pisCst: '01' }), /pode ter alíquota zero.*não alterou nada/);
+  assert.strictEqual(Calc.avisoNcm({ ncm: '17011400', pisCst: '06' }), ''); // fornecedor já informou alíquota zero
+  assert.strictEqual(Calc.avisoNcm({ ncm: '17011300', pisCst: '01' }), '');
+});

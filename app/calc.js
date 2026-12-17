@@ -25,12 +25,58 @@
   const normaliza = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '');
   const ncmMono = ncm => { const n = String(ncm || '').replace(/\D/g, ''); return NCM_MONO.some(p => n.startsWith(p)); };
 
+  // NCM com alíquota zero de PIS/COFINS na venda: Lei 10.925/2004, art. 1º, conferido no texto do Planalto em 17/12/2026.
+  // p: começo do NCM (só dígitos), como está na lei. exc: códigos que a lei exclui.
+  // cond: a lei exige algo além do NCM; nesses casos o sistema só avisa e não altera o cálculo.
+  // Ficam de fora os incisos definidos pelo tipo do produto e não pelo NCM (XI leite, XII queijos, XIII soro de leite)
+  // e os insumos agropecuários (I a IV, VI, VII e X).
+  const NCM_ZERO = [
+    { inc: 'V', p: ['07133319', '07133329', '07133399', '100620', '100630', '110620'] },
+    { inc: 'IX', nome: 'farinha, grumos, sêmolas e flocos de milho', p: ['110220', '110313', '110419'] },
+    { inc: 'XIV', nome: 'farinha de trigo', p: ['11010010'] },
+    { inc: 'XV', nome: 'trigo', p: ['1001'] },
+    { inc: 'XVI', nome: 'pré-mistura para pão comum e pão comum', p: ['19012000', '19059090'], cond: 'mas só para o "Ex 01" da Tipi (pão comum)' },
+    { inc: 'XVIII', nome: 'massas alimentícias', p: ['1902'], cond: 'mas o § 3º do artigo fala em prazo até 30/06/2012' },
+    { inc: 'XIX', nome: 'carnes', p: ['0201', '0202', '02061000', '02062', '02102000', '05069000', '05100010', '1502101', '0203', '02063000', '02064', '0207', '0209', '02101', '0204'] },
+    { inc: 'XIX, b', nome: 'carne de frango', p: ['02109900'], cond: 'mas só para carne de frango' },
+    { inc: 'XIX, c', nome: 'miudezas de ovinos e caprinos', p: ['02068000'], cond: 'mas só para miudezas de ovinos e caprinos' },
+    { inc: 'XX', nome: 'peixes', p: ['0302', '0303', '0304'], exc: ['03029000'] },
+    { inc: 'XXI', nome: 'café', p: ['0901', '21011'] },
+    { inc: 'XXII', nome: 'açúcar', p: ['17011400', '17019900'] },
+    { inc: 'XXIII', nome: 'óleo de soja e outros óleos vegetais', p: ['1507', '1508', '1509', '1510', '1511', '1512', '1513', '1514'] },
+    { inc: 'XXIV', nome: 'manteiga', p: ['04051000'] },
+    { inc: 'XXV', nome: 'margarina', p: ['15171000'] },
+    { inc: 'XXVI', nome: 'sabões de toucador', p: ['34011190'], cond: 'mas só para o "Ex 01" da Tipi' },
+    { inc: 'XXVII', nome: 'higiene bucal ou dentária', p: ['3306'] },
+    { inc: 'XXVIII', nome: 'papel higiênico', p: ['48181000'] }
+  ];
+  const fmtNcm = ncm => { const n = String(ncm || '').replace(/\D/g, ''); return n.length === 8 ? n.slice(0, 4) + '.' + n.slice(4, 6) + '.' + n.slice(6) : n; };
+  // O NCM tem alíquota zero de PIS/COFINS na venda? Devolve null ou { certo, base, nome, cond }.
+  // certo = a lei define só pelo NCM; quando há condição (cond), o sistema apenas avisa.
+  function ncmZero(ncm) {
+    const n = String(ncm || '').replace(/\D/g, '');
+    if (n.length !== 8) return null;
+    const r = NCM_ZERO.find(x => x.p.some(p => n.startsWith(p)) && !(x.exc || []).includes(n));
+    return r ? { certo: !r.cond, base: 'Lei 10.925/2004, art. 1º, ' + r.inc, nome: r.nome || '', cond: r.cond || '' } : null;
+  }
+  // Aviso para o contador sobre o PIS/COFINS de um item conforme o NCM ('' quando não há o que avisar)
+  function avisoNcm(it) {
+    const z = ncmZero(it.ncm), pis = String(it.pisCst || '').padStart(2, '0');
+    if (!z || PIS_ZERO.includes(pis)) return ''; // o fornecedor já informou que não há PIS/COFINS
+    const oque = 'NCM ' + fmtNcm(it.ncm) + (z.nome ? ' (' + z.nome + ')' : '');
+    if (!z.certo) return oque + ': pode ter alíquota zero de PIS/COFINS na venda (' + z.base + '), ' + z.cond + '. O sistema não alterou nada: confira e, se for o caso, desmarque "PIS/COF venda".';
+    return oque + ': alíquota zero de PIS/COFINS na venda (' + z.base + '). O sistema tirou o PIS/COFINS da venda.'
+      + (PIS_TRIB.includes(pis) ? ' O fornecedor tributou a nota (CST ' + pis + ') e o crédito da compra foi mantido: confira o crédito.' : '');
+  }
+
   // Sugestões automáticas de cada item na importação
   function sugerir(it, uf) {
     const st = ehST(it);
     const pis = String(it.pisCst || '').padStart(2, '0');
     let pcVenda;
-    if (PIS_TRIB.includes(pis)) pcVenda = true;
+    const zero = ncmZero(it.ncm);
+    if (zero && zero.certo) pcVenda = false; // alíquota zero pelo NCM, mesmo que o fornecedor tenha tributado
+    else if (PIS_TRIB.includes(pis)) pcVenda = true;
     else if (PIS_ZERO.includes(pis)) pcVenda = false;
     else pcVenda = !ncmMono(it.ncm);
     let icmsVenda = 0;
@@ -170,6 +216,6 @@
   // A observação da nota cita crédito de ICMS do Simples? (só avisa; não extrai valor do texto)
   const citaCreditoSimples = txt => /cr[eé]dito\s+(de|do)\s+icms|aproveitamento\s+d[eo]\s+cr[eé]dito|art(igo)?\.?\s*23\b.*123|\b123\s*\/\s*(20)?06/i.test(String(txt || ''));
 
-  const api = { precificar, lerXml, sugerir, custos, ehBonif, ehST, ehSimples, citaCreditoSimples, num, r2 };
+  const api = { precificar, lerXml, sugerir, custos, ehBonif, ehST, ehSimples, citaCreditoSimples, ncmZero, avisoNcm, fmtNcm, num, r2 };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(this);

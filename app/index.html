@@ -110,7 +110,8 @@ tfoot td{font-weight:700;border-top:2px solid var(--borda);background:none}
 #tIt td.n input{text-align:right;width:84px}
 #tIt td.d input{min-width:220px}
 #tIt th{text-align:left;white-space:nowrap}
-#tIt td:nth-child(2) input,#tIt td:nth-child(3) input{min-width:68px}
+#tIt td:nth-child(2) input{min-width:108px}#tIt td:nth-child(3) input,#tIt td:nth-child(4) input{min-width:68px}
+#ncmAv{padding-inline-start:20px}#ncmAv li{margin:4px 0}
 #tIt button{min-height:40px;padding:0 10px;border-width:1px}
 
 .hist h2{font-size:22px}
@@ -239,8 +240,9 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
     <p>Dados lidos da nota e ajustes por produto: ICMS e PIS/COFINS na venda, margem diferente para um produto, crédito de ICMS do Simples. Em geral não é preciso mexer aqui.</p>
     <p class="note" id="pagoTxt"></p>
     <p class="note" id="obs" hidden></p>
+    <ul class="note" id="ncmAv" hidden></ul>
     <div class="scroll"><table class="stack" id="tIt">
-      <thead><tr><th>Produto</th><th>CFOP</th><th>CST ICMS</th><th>Qtd</th><th>Valor total</th><th>ICMS dest.</th><th>Crédito ICMS Simples</th><th>FCP</th><th>IPI</th><th>ICMS-ST</th><th>Crédito PIS/COF</th><th>ICMS venda %</th><th>PIS/COF venda</th><th>Margem %</th><th>Preço manual</th><th></th></tr></thead>
+      <thead><tr><th>Produto</th><th>NCM</th><th>CFOP</th><th>CST ICMS</th><th>Qtd</th><th>Valor total</th><th>ICMS dest.</th><th>Crédito ICMS Simples</th><th>FCP</th><th>IPI</th><th>ICMS-ST</th><th>CST PIS</th><th>Crédito PIS/COF</th><th>ICMS venda %</th><th>PIS/COF venda</th><th>Margem %</th><th>Preço manual</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
   </details>
@@ -253,7 +255,7 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
       <li><b>Custo líquido</b> = valor do item + frete, seguro, outras despesas, IPI e ICMS-ST − desconto − créditos. Bonificação (CFOP x.910) não tem valor pago; se tiver ICMS destacado, o custo fica negativo (é o crédito de ICMS que ela gera).</li>
       <li><b>Crédito de ICMS:</b> ICMS próprio destacado nos CST 00, 20, 51 e 90 (inclusive na bonificação). Item com ST (CST 10, 30, 60, 70 ou CSOSN 201, 202, 203, 500) não gera crédito, mesmo com ICMS próprio destacado, e não tem ICMS na venda: o custo é o valor do produto mais o ICMS-ST. Fornecedor do Simples Nacional: só há crédito quando ele vem destacado na nota (no campo próprio do XML ou nas observações); o valor fica em "Crédito ICMS Simples". O FCP só entra no crédito se marcado.</li>
       <li><b>Crédito de PIS/COFINS</b> (só Lucro Real): 1,65% + 7,6% sobre o valor de aquisição sem o ICMS destacado (Lei 14.592/2023), sem o ICMS-ST e sem o IPI (IN RFB 2.121/2022). O IPI continua fazendo parte do custo. Na importação, é marcado quando o fornecedor tributou (CST 01, 02, 03).</li>
-      <li><b>PIS/COFINS na venda:</b> desmarcado quando o fornecedor usou CST 04 a 09 (monofásico, alíquota zero, isenção, suspensão) ou, sem esse dado, quando o NCM é de higiene, perfumaria ou farmacêutico (Lei 10.147/2000). Base sem o ICMS da venda (Tema 69 do STF).</li>
+      <li><b>PIS/COFINS na venda:</b> desmarcado quando o NCM tem alíquota zero pela Lei 10.925/2004, art. 1º (açúcar 1701.14.00 e 1701.99.00, café, óleos vegetais, carnes, peixes, farinha de trigo, manteiga, margarina, papel higiênico e outros definidos só pelo NCM), mesmo que o fornecedor tenha tributado; quando o fornecedor usou CST 04 a 09 (monofásico, alíquota zero, isenção, suspensão); ou, sem esse dado, quando o NCM é de higiene, perfumaria ou farmacêutico (Lei 10.147/2000). Leite, queijos e os casos que dependem de "Ex" da Tipi não são reconhecidos pelo NCM: o sistema avisa ou segue o CST do fornecedor. O crédito da compra segue o CST do fornecedor. Base sem o ICMS da venda (Tema 69 do STF).</li>
       <li><b>ICMS na venda:</b> em compra dentro do estado, a mesma alíquota + FCP do fornecedor. Em compra interestadual ou de fornecedor do Simples (a nota não traz a alíquota), o campo fica vazio para ser informado.</li>
       <li><b>IRPJ/CSLL:</b> no Lucro Real, sobre o lucro de cada item (sem imposto quando há prejuízo); no total, sobre o lucro somado. No Presumido, presunção sobre a receita.</li>
       <li><b>IBS/CBS:</b> em 2026 não entram (ano de teste, informativos). <b>O cálculo vale para vendas até 31/12/2026:</b> a partir de 01/01/2027 a CBS substitui o PIS e a COFINS (LC 214/2025) e este sistema ainda não foi atualizado para ela.</li>
@@ -319,7 +321,7 @@ function renderItens() {
   const num = (it, f, step) => `<td class="n"><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" type="number" step="${step || '0.01'}" inputmode="decimal" value="${it[f] == null ? '' : esc(it[f])}"></td>`;
   const txt = (it, f, cls) => `<td class="${cls || ''}"><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" value="${esc(it[f])}"></td>`;
   const ck = (it, f) => `<td><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" type="checkbox"${it[f] ? ' checked' : ''} aria-label="${f}"></td>`;
-  $('tIt').tBodies[0].innerHTML = S.itens.map(it => `<tr>${txt(it, 'xProd', 'd')}${txt(it, 'cfop')}${txt(it, 'cstIcms')}${num(it, 'q', '0.0001')}${num(it, 'vProd')}${num(it, 'vICMS')}${num(it, 'vCredICMSSN')}${num(it, 'vFCP')}${num(it, 'vIPI')}${num(it, 'vICMSST')}${ck(it, 'pcCredito')}${num(it, 'icmsVenda')}${ck(it, 'pcVenda')}${num(it, 'margem', '0.1')}${num(it, 'precoManual')}<td><button data-del="${esc(it.id)}" aria-label="Excluir item">Excluir</button></td></tr>`).join('');
+  $('tIt').tBodies[0].innerHTML = S.itens.map(it => `<tr>${txt(it, 'xProd', 'd')}<td><input data-id="${esc(it.id)}" data-f="ncm" id="${esc(it.id)}-ncm" inputmode="numeric" maxlength="10" value="${esc(Calc.fmtNcm(it.ncm))}"></td>${txt(it, 'cfop')}${txt(it, 'cstIcms')}${num(it, 'q', '0.0001')}${num(it, 'vProd')}${num(it, 'vICMS')}${num(it, 'vCredICMSSN')}${num(it, 'vFCP')}${num(it, 'vIPI')}${num(it, 'vICMSST')}<td>${esc(it.pisCst || '–')}</td>${ck(it, 'pcCredito')}${num(it, 'icmsVenda')}${ck(it, 'pcVenda')}${num(it, 'margem', '0.1')}${num(it, 'precoManual')}<td><button data-del="${esc(it.id)}" aria-label="Excluir item">Excluir</button></td></tr>`).join('');
 }
 
 function calcular() {
@@ -369,6 +371,10 @@ function calcular() {
   $('tRes').tFoot.innerHTML = R.linhas.length ? `<tr><td>Total</td><td></td><td>${brl(t.custo)}</td><td>${brl(t.receita)}</td><td>${brl(t.trib)}</td><td>${brl(t.ir)}</td><td></td><td${t.ll < 0 ? ' class="neg"' : ''}>${brl(t.ll)}</td><td>${t.receita ? pct(t.ll / t.receita * 100) : ''}</td></tr>` : '';
   $('resNota').textContent = !R.linhas.length ? '' : 'Quer testar outro preço? Digite na coluna "Preço de venda" e veja o lucro mudar. Apague o valor para voltar ao preço sugerido. Para entender um custo, clique em "ver a conta".'
     + (t.prejuizo ? ' Em vermelho: produtos que dão prejuízo nesse preço.' : '') + (t.pendentes ? ' Produtos sem preço calculado ficam fora dos totais.' : '');
+  // Avisos do NCM para o contador (alíquota zero de PIS/COFINS pela Lei 10.925/2004)
+  const av = S.itens.map(it => [it.xProd, Calc.avisoNcm(it)]).filter(a => a[1]);
+  $('ncmAv').hidden = !av.length;
+  $('ncmAv').innerHTML = av.map(([n, t]) => `<li><b>${esc(n)}</b> – ${esc(t)}</li>`).join('');
   $('pagoTxt').textContent = `Valor pago ao fornecedor (sem bonificação): R$ ${brl(t.pago)}. ` + (real ? 'IRPJ/CSLL por item sobre o lucro do item; no total, sobre o lucro somado (o prejuízo de um item abate o lucro dos outros).' : 'IRPJ/CSLL pela presunção sobre a receita.');
   S.R = R;
 }
@@ -445,6 +451,13 @@ function start() {
     it[f] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : Calc.num(el.value)) : el.value;
     calcular();
   });
+  // NCM digitado ou corrigido: se tiver alíquota zero de PIS/COFINS pela lei, tira o PIS/COFINS da venda
+  $('tIt').addEventListener('change', e => {
+    const el = e.target, it = S.itens.find(i => i.id === el.dataset.id); if (!it || el.dataset.f !== 'ncm') return;
+    const z = Calc.ncmZero(it.ncm);
+    if (z && z.certo && it.pcVenda) { it.pcVenda = false; aviso('NCM com alíquota zero de PIS/COFINS: o sistema desmarcou "PIS/COF venda" deste produto.'); }
+    renderItens(); calcular();
+  });
   $('tIt').addEventListener('click', e => {
     const id = e.target.dataset && e.target.dataset.del; if (!id) return;
     S.itens = S.itens.filter(i => i.id !== id); renderItens(); calcular();
@@ -469,7 +482,9 @@ function start() {
       const d = Calc.lerXml(doc);
       if (!d.itens.length) throw new Error('a nota não tem produtos');
       carregar(d);
+      const nZero = d.itens.filter(i => (Calc.ncmZero(i.ncm) || {}).certo).length;
       msg(`Nota ${d.info.nNF} carregada, com ${d.itens.length} produto(s). Confira o resultado abaixo.`
+        + (nZero ? ` ${nZero} produto(s) sem PIS/COFINS na venda, pela classificação fiscal (NCM).` : '')
         + (Calc.citaCreditoSimples(d.info.infCpl) && !d.itens.some(i => i.vCredICMSSN > 0) ? ' As observações desta nota citam crédito de ICMS do Simples Nacional: peça ao contador para conferir em "Dados da nota e ajustes por produto".' : ''));
       irPara(document.querySelector('.main'));
     }).catch(err => msg(`Atenção: não consegui ler este arquivo (${String(err.message).replace(/^Arquivo /, '')}). Envie o arquivo XML da nota fiscal de compra.`, true));
