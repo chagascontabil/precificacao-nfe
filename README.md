@@ -8,7 +8,8 @@ Versão atual: protótipo de uma página só (HTML + JavaScript puro), sem servi
 
 | Caminho | O que é |
 |---|---|
-| `app/index.html` | Tela: importação do XML, parâmetros, resultado e itens editáveis |
+| `app/index.html` | Tela em 3 passos: enviar a nota, informar empresa e margem, ver preço e lucro |
+| `app/exemplo.js` | Nota de exemplo (anonimizada) do botão "Ver um exemplo" |
 | `app/calc.js` | Regras de cálculo (funções puras, sem tela). **É o coração do sistema.** |
 | `app/historico.js` | Histórico de notas salvo no navegador de quem usa (localStorage) |
 | `app/logo.png` | Logomarca negativa (fundo azul-marinho) |
@@ -27,12 +28,19 @@ npm start        # abre o app em http://localhost:8080
 
 Ou abra `app/index.html` direto no navegador.
 
-Na tela:
+A tela foi feita para o cliente usar sozinho, no computador (no celular ela se adapta):
 
-1. A página abre **em branco**. Importe o XML da NF-e de compra (clique em "Importar XML da NF-e" ou arraste o arquivo) ou inclua itens manuais.
-2. "Carregar exemplo" traz a nota de validação anonimizada (lucro líquido de R$ 192,10 com markup de 25%).
-3. Ajuste os parâmetros à esquerda e, se precisar, os campos de cada item em "Itens da nota".
-4. "Salvar no histórico" guarda a nota aberta (itens, parâmetros e resultado) **no navegador de quem está usando**. A lista fica em "Histórico neste navegador", no fim da página: "Abrir" traz a nota de volta com os parâmetros em que foi salva; "Excluir" e "Limpar histórico" pedem um segundo clique para confirmar. Salvar de novo uma nota já aberta do histórico atualiza a mesma linha.
+1. **Envie a nota fiscal de compra.** A página abre em branco. Clique na área tracejada (ou arraste o arquivo) e escolha o XML da NF-e. "Ver um exemplo" carrega uma nota de demonstração (lucro líquido de R$ 192,10 com margem de 25%). Sem XML, dá para digitar os produtos.
+2. **Informe a empresa e a margem.** Regime de tributação (Lucro Real ou Presumido), margem desejada e como aplicá-la; cada forma mostra um exemplo com um produto de R$ 10,00. As alíquotas e demais parâmetros ficam recolhidos em "Ajustes do contador".
+3. **Veja o preço e o lucro.** Uma frase resume o resultado; a tabela mostra, por produto, custo, preço de venda, impostos e lucro. O preço pode ser digitado na própria tabela para testar outro valor (apagar volta ao sugerido). Em vermelho, só o que dá prejuízo.
+
+Outros pontos da tela:
+
+- Se a nota não traz o ICMS da venda (compra de outro estado ou de fornecedor do Simples), aparece um aviso único pedindo a alíquota, que é aplicada a todos os produtos pendentes.
+- "Copiar para colar no Excel" copia a tabela completa, com ICMS e PIS/COFINS separados.
+- "Salvar no histórico" guarda a nota (itens, parâmetros e resultado) **no navegador de quem está usando**. A lista "Notas salvas neste computador" só aparece quando há nota salva; "Abrir" traz a nota de volta e "Excluir" pede um segundo clique.
+- A parte técnica (CFOP, CST, créditos, ICMS e PIS/COFINS por item, observações da nota) fica recolhida em "Dados da nota e ajustes por produto (para o contador)".
+- Avisos e erros não usam vermelho; o vermelho fica reservado para prejuízo.
 
 ### Sobre o histórico
 
@@ -63,7 +71,7 @@ Endereço: https://chagascontabil.github.io/precificacao-nfe/
 | ICMS na venda | Compra interna: alíquota + FCP do fornecedor. Interestadual: em branco, o usuário informa. Item com ST: zero. |
 | Bonificação (CFOP x.910) | Custo zero (preço igual ao do produto comprado) ou diluída no produto igual. O ICMS destacado na bonificação é crédito. |
 | IRPJ/CSLL | Lucro Real: % sobre o lucro (padrão 34%); no total, sobre o lucro somado. Presumido: presunção 8% IRPJ e 12% CSLL sobre a receita, com adicional opcional. |
-| IBS/CBS 2026 | Não entram (ano de teste, informativo). |
+| IBS/CBS | Em 2026 não entram (ano de teste, informativo). **O cálculo vale para vendas até 31/12/2026**: a partir de 01/01/2027 a CBS substitui o PIS e a COFINS (LC 214/2025) e o sistema ainda não foi atualizado. A tela mostra um aviso a partir dessa data. |
 
 **Formas de aplicar a margem:**
 - Markup sobre o custo: `preço = custo × (1 + m)`.
@@ -94,7 +102,19 @@ Pontos encontrados na conferência de 17/12/2026.
 
 Ponto a confirmar: apliquei ao Simples a mesma regra do item 1 — com ST (CSOSN 201, 202, 203, 500) não há crédito, mesmo que a nota destaque um valor.
 
+## Conferência com a legislação (17/12/2026)
+
+As regras do cálculo foram relidas contra a legislação. O que precisa de decisão do responsável técnico (nada disso foi alterado no cálculo):
+
+1. **CBS em 2027.** PIS e COFINS deixam de existir em 01/01/2027 e entram a CBS e o IBS (LC 214/2025). Todo o tratamento de PIS/COFINS deste sistema (crédito na compra, débito na venda, monofásicos) vale só para vendas de 2026. Atualizar para a CBS exige definir alíquota, créditos e regimes diferenciados; nada foi presumido.
+2. **IPI na base do crédito de PIS/COFINS.** O cálculo inclui o IPI destacado na base do crédito (Lucro Real). A IN RFB 2.121/2022 (com a IN 2.152/2023) veda o crédito sobre o IPI incidente na venda pelo fornecedor, e há tema repetitivo no STJ (Tema 1373) sobre o assunto. Confirmar se o IPI deve sair da base.
+3. **Lucro Presumido acima de R$ 5 milhões por ano.** A LC 224/2025 acrescenta 10% aos percentuais de presunção de IRPJ e CSLL sobre a receita que passar desse limite (de 8% para 8,8% e de 12% para 13,2% no comércio). O sistema usa 8% e 12% por padrão; para empresa acima do limite, ajustar em "Ajustes do contador".
+4. **Monofásicos pelo NCM.** Quando a nota não traz o CST de PIS/COFINS, o sistema usa uma lista de NCM (Lei 10.147/2000) mais ampla que a lei na posição 3401 (a lei cita só 3401.11.90 e 3401.20.10). Conferir item a item nesses casos.
+5. **Bonificação.** O sistema não trata a bonificação recebida como receita tributável de PIS/COFINS (ponto controvertido).
+
 ## Limitações conhecidas
+
+- Não considera ICMS antecipado nem diferencial de alíquotas pagos à parte na compra de outro estado.
 
 - Desconto, frete, seguro, outras despesas e FCP-ST vêm do XML e entram no custo, mas não aparecem na tabela "Itens da nota" (não dá para conferir nem editar na tela).
 
