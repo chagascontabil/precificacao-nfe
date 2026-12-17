@@ -244,3 +244,58 @@ test('NCM: leitura do XML e alíquota zero de PIS/COFINS pela Lei 10.925/2004', 
   assert.strictEqual(Calc.avisoNcm({ ncm: '17011400', pisCst: '06' }), ''); // fornecedor já informou alíquota zero
   assert.strictEqual(Calc.avisoNcm({ ncm: '17011300', pisCst: '01' }), '');
 });
+
+// ---------------------------------------------------------------------------
+// Simples Nacional. Alíquota efetiva e repartição são valores fictícios de teste
+// (10%, ICMS 30% e PIS + COFINS 15% do DAS), escolhidos para a conta ficar redonda.
+const SN = { ...CFG, regime: 'sn', snAliq: 10, snIcms: 30, snPc: 15 };
+
+test('Simples: sem crédito de ICMS e PIS/COFINS na compra, DAS sobre o preço, sem IR à parte', () => {
+  const R = Calc.precificar([item({ vCredICMSSN: 5 })], SN);
+  const l = R.linhas[0];
+  assert.strictEqual(l.cUn, 12.5);             // 100,00 / 8: nenhum crédito (LC 123/2006, art. 23)
+  assert.strictEqual(l.preco, 15.63);          // 12,50 x 1,25 = 15,625
+  assert.strictEqual(r2(l.dasV), 1.56);        // 10% de 15,63
+  assert.strictEqual(l.irUn, 0);
+  assert.strictEqual(r2(R.tot.receita), 125.04);
+  assert.strictEqual(r2(R.tot.trib), 12.5);    // 8 x 1,563
+  assert.strictEqual(R.tot.ir, 0);
+  assert.strictEqual(r2(R.tot.ll), 12.54);     // 125,04 - 12,504 - 100,00
+});
+
+test('Simples: item com ST sai da parcela do ICMS; monofásico sai da do PIS/COFINS', () => {
+  const st = item({ cstIcms: '060', vICMS: 0, pICMS: 0, vICMSST: 12, snMono: false });
+  const l1 = Calc.precificar([st], SN).linhas[0];
+  assert.strictEqual(l1.cUn, 14);               // (100,00 + 12,00 de ST) / 8
+  assert.strictEqual(l1.preco, 17.5);
+  assert.ok(Math.abs(l1.das - 0.07) < 1e-12);   // 10% x (1 - 30%)
+  const l2 = Calc.precificar([{ ...st, snMono: true }], SN).linhas[0];
+  assert.ok(Math.abs(l2.das - 0.055) < 1e-12);  // 10% x (1 - 30% - 15%)
+  const l3 = Calc.precificar([item({ snMono: true })], SN).linhas[0];
+  assert.ok(Math.abs(l3.das - 0.085) < 1e-12);  // 10% x (1 - 15%)
+});
+
+test('Simples: preço que cobre os impostos deixa 25% antes do lucro', () => {
+  const l = Calc.precificar([item()], { ...SN, tipo: 'divisor' }).linhas[0];
+  assert.strictEqual(l.preco, 19.23);           // 12,50 / (1 - 10% - 25%)
+  assert.ok(Math.abs(l.lai / l.preco - 0.25) < 0.001);
+});
+
+test('Simples: sem a alíquota efetiva não calcula; sem repartição, avisa', () => {
+  const R = Calc.precificar([item()], { ...SN, snAliq: '' });
+  assert.strictEqual(R.linhas[0].preco, null);
+  assert.strictEqual(R.linhas[0].aviso, 'Informe a alíquota efetiva do DAS');
+  const R2 = Calc.precificar([item({ cstIcms: '060', vICMS: 0 })], { ...SN, snIcms: '' });
+  assert.strictEqual(R2.tot.semSeg, 1);
+  assert.ok(Math.abs(R2.linhas[0].das - 0.10) < 1e-12); // sem o percentual, nada é segregado
+  // a compra interestadual não pede ICMS na venda no Simples (o ICMS está no DAS)
+  assert.ok(Calc.precificar([item({ icmsVenda: null })], SN).linhas[0].preco > 0);
+});
+
+test('Simples: sugestão de monofásico na importação', () => {
+  assert.strictEqual(Calc.monoSN({ pisCst: '04' }), true);
+  assert.strictEqual(Calc.monoSN({ pisCst: '01', ncm: '33051000' }), false);
+  assert.strictEqual(Calc.monoSN({ pisCst: '', ncm: '33051000' }), true);
+  assert.strictEqual(Calc.monoSN({ pisCst: '06', ncm: '17019900' }), false);
+  assert.ok(itens.every(i => typeof i.snMono === 'boolean'));
+});
