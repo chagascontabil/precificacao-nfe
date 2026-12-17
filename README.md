@@ -37,6 +37,7 @@ A tela foi feita para o cliente usar sozinho, no computador (no celular ela se a
 Outros pontos da tela:
 
 - Se a nota não traz o ICMS da venda (compra de outro estado ou de fornecedor do Simples), aparece um aviso único pedindo a alíquota, que é aplicada a todos os produtos pendentes.
+- **"ver a conta"**, embaixo do custo de cada produto, abre a memória de cálculo: valor na nota, desconto, frete, IPI, ICMS-ST, cada crédito de imposto (com a base e a alíquota do PIS/COFINS), o custo total e a divisão pela quantidade. Serve para o cliente e para a equipe conferirem de onde saiu o custo por unidade.
 - "Copiar para colar no Excel" copia a tabela completa, com ICMS e PIS/COFINS separados.
 - "Salvar no histórico" guarda a nota (itens, parâmetros e resultado) **no navegador de quem está usando**. A lista "Notas salvas neste computador" só aparece quando há nota salva; "Abrir" traz a nota de volta e "Excluir" pede um segundo clique.
 - A parte técnica (CFOP, CST, créditos, ICMS e PIS/COFINS por item, observações da nota) fica recolhida em "Dados da nota e ajustes por produto (para o contador)".

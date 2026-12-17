@@ -164,3 +164,31 @@ test('XML de fornecedor do Simples: lê o crédito destacado e as observações;
   const R = Calc.precificar(d.itens.map(i => ({ ...i, icmsVenda: 19 })), { ...CFG, regime: 'pres' });
   assert.strictEqual(r2(R.tot.custo), 196.5); // 200,00 - 3,50 de crédito destacado
 });
+
+test('memória de cálculo: as parcelas somadas dão o custo de cada produto', () => {
+  const soma = m => r2(m.parcelas.reduce((s, p) => s + p.valor, 0));
+  // nota de validação, nas duas formas de tratar a bonificação e nos dois regimes
+  for (const cfg of [CFG, { ...CFG, bonif: 'diluir' }, { ...CFG, regime: 'pres' }]) {
+    const R = Calc.precificar(itens, cfg);
+    assert.strictEqual(R.linhas.length > 0, true);
+    for (const l of R.linhas) {
+      assert.strictEqual(soma(l.mem), r2(l.mem.total), l.nome);
+      assert.strictEqual(r2(l.mem.total / l.mem.q), r2(l.cUn), l.nome);
+    }
+    assert.strictEqual(r2(R.linhas.reduce((s, l) => s + l.mem.total, 0)), r2(R.tot.custo));
+  }
+  // conferido à mão: R$ 100,00 - 10,00 de desconto + 5,00 de frete + 4,00 de IPI,
+  // - 17,10 de crédito de ICMS - 7,21 de crédito de PIS/COFINS (9,25% sobre 77,90) = 74,69
+  const it = item({ q: 1, vDesc: 10, vFrete: 5, vIPI: 4, vICMS: 17.1 });
+  const m = Calc.precificar([it], CFG).linhas[0].mem;
+  assert.deepStrictEqual(m.parcelas.map(p => [p.rotulo, r2(p.valor)]), [
+    ['Valor do produto na nota', 100], ['Desconto', -10], ['Frete', 5], ['IPI', 4],
+    ['Crédito de ICMS destacado na nota', -17.1], ['Crédito de PIS/COFINS', -7.21]]);
+  assert.strictEqual(r2(m.parcelas[5].base), 77.9);
+  assert.strictEqual(r2(m.parcelas[5].aliq), 9.25);
+  assert.strictEqual(r2(m.total), 74.69);
+  // bonificação diluída: o crédito de ICMS da bonificação aparece separado e a quantidade soma as duas
+  const dil = Calc.precificar(itens, { ...CFG, bonif: 'diluir' }).linhas.find(l => l.bonifQ > 0);
+  assert.strictEqual(dil.mem.q, 149);
+  assert.strictEqual(dil.mem.bonifQ, 5);
+});

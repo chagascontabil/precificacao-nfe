@@ -60,12 +60,32 @@
     const credPis = bonif ? 0 : credPisR;
     const liquido = pago - credIcms - credPis;          // custo efetivo
     const reposicao = mercadoria - credIcms - credPisR;  // custo se tivesse sido comprado (base de preço da bonificação)
-    return { bonif, st, pago, credIcms, credPis, liquido, reposicao };
+    // parc: parcelas usadas na memória de cálculo do custo (ver memoria)
+    const parc = { vProd, vDesc, vFrete, vSeg, vOutro, vIPI, vST, credSimples: st ? 0 : credSimples, baseCred, aliqPc: cfg.pisReal + cfg.cofReal };
+    return { bonif, st, pago, credIcms, credPis, liquido, reposicao, parc };
+  }
+
+  // Memória de cálculo do custo de uma linha do resultado: as parcelas somadas dão o custo total
+  // (l.liquido), que dividido pela quantidade é o custo por unidade. Só explica; não calcula nada novo.
+  function memoria(l) {
+    const p = l.parc, ps = [];
+    const add = (rotulo, valor, extra) => { if (Math.abs(valor) >= 0.005) ps.push({ rotulo, valor, ...extra }); };
+    if (l.bonif) ps.push({ rotulo: 'Bonificação: nada foi pago ao fornecedor', valor: 0 });
+    else {
+      ps.push({ rotulo: 'Valor do produto na nota', valor: p.vProd });
+      add('Desconto', -p.vDesc); add('Frete', p.vFrete); add('Seguro', p.vSeg); add('Outras despesas', p.vOutro);
+      add('IPI', p.vIPI); add('ICMS-ST (substituição tributária)', p.vST);
+    }
+    add('Crédito de ICMS destacado na nota', -(l.credIcms - l.bonifCred - p.credSimples));
+    add('Crédito de ICMS do fornecedor do Simples', -p.credSimples);
+    add('Crédito de PIS/COFINS', -l.credPis, { base: p.baseCred, aliq: p.aliqPc });
+    add('Crédito de ICMS da bonificação recebida', -l.bonifCred);
+    return { parcelas: ps, total: l.liquido, q: l.q, bonifQ: l.bonifQ };
   }
 
   // Monta as linhas de resultado (aplica a regra da bonificação)
   function linhas(itens, cfg) {
-    let ls = itens.filter(i => num(i.q) > 0).map(it => ({ it, q: num(it.q), ...custos(it, cfg), bonifQ: 0 }));
+    let ls = itens.filter(i => num(i.q) > 0).map(it => ({ it, q: num(it.q), ...custos(it, cfg), bonifQ: 0, bonifCred: 0 }));
     const compras = ls.filter(l => !l.bonif);
     const chave = it => it.cEAN && it.cEAN !== 'SEM GTIN' ? 'E' + it.cEAN : it.cProd ? 'C' + normaliza(it.cProd) : 'D' + normaliza(it.xProd);
     const par = l => compras.find(c => chave(c.it) === chave(l.it) || normaliza(c.it.xProd) === normaliza(l.it.xProd));
@@ -76,7 +96,7 @@
         if (!l.bonif) return true;
         const alvo = par(l);
         if (!alvo) return true;
-        alvo.q += l.q; alvo.bonifQ += l.q; alvo.liquido += l.liquido; alvo.credIcms += l.credIcms;
+        alvo.q += l.q; alvo.bonifQ += l.q; alvo.liquido += l.liquido; alvo.credIcms += l.credIcms; alvo.bonifCred += l.credIcms;
         alvo.reposicao = alvo.liquido; // preço sobre o custo diluído
         return false;
       });
@@ -110,7 +130,7 @@
       }
       const irUn = preco == null ? 0 : real ? Math.max(0, lai) * cfg.irReal / 100 : preco * irPres;
       return { id: it.id, nome: it.xProd, bonif: l.bonif, bonifQ: l.bonifQ, st: l.st, q: l.q, cUn, cBase, preco, icmsV, pcV, lai, irUn, ll: lai - irUn, aviso,
-        credIcms: l.credIcms, credPis: l.credPis, pago: l.pago };
+        credIcms: l.credIcms, credPis: l.credPis, pago: l.pago, mem: memoria(l) };
     });
     const ok = out.filter(o => o.preco != null);
     const sum = f => ok.reduce((s, o) => s + f(o) * o.q, 0);
