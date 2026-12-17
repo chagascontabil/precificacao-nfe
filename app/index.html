@@ -180,8 +180,9 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
 <aside class="par" aria-labelledby="t2">
   <h2 id="t2"><span class="n">2</span>Informe a empresa e a margem</h2>
   <label>Regime de tributação da sua empresa
-    <select id="regime"><option value="real">Lucro Real</option><option value="pres">Lucro Presumido</option></select>
-    <small>Não sabe qual é? Pergunte ao seu contador. O Simples Nacional ainda não está disponível.</small></label>
+    <select id="regime"><option value="real">Lucro Real</option><option value="pres">Lucro Presumido</option><option value="sn">Simples Nacional</option></select>
+    <small>Não sabe qual é? Pergunte ao seu contador.</small></label>
+  <label id="boxSnAliq" hidden>Alíquota efetiva do DAS (%)<input id="snAliq" type="number" step="0.0001" min="0" inputmode="decimal"><small>Está no extrato do último PGDAS-D. Se não souber, pergunte ao seu contador.</small></label>
   <label>Margem desejada (%)<input id="margem" type="number" step="0.1" inputmode="decimal"></label>
   <label>Como aplicar a margem
     <select id="tipo">
@@ -194,7 +195,7 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
     <div class="grupo">
       <label>Bonificação (CFOP x.910)
         <select id="bonif"><option value="zero">Custo zero (preço do item igual)</option><option value="diluir">Diluir no produto igual comprado</option></select></label>
-      <label class="ck"><input id="credFcp" type="checkbox">Tomar crédito do FCP na compra</label>
+      <label class="ck" id="boxFcp"><input id="credFcp" type="checkbox">Tomar crédito do FCP na compra</label>
       <div class="grupo" id="boxReal">
         <label>IRPJ + CSLL sobre o lucro (%)<input id="irReal" type="number" step="0.01" inputmode="decimal"><small>34% = 15% + adicional 10% + CSLL 9%</small></label>
         <div class="row2"><label>PIS (%)<input id="pisReal" type="number" step="0.01" inputmode="decimal"></label><label>COFINS (%)<input id="cofReal" type="number" step="0.01" inputmode="decimal"></label></div>
@@ -203,6 +204,10 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
         <div class="row2"><label>PIS (%)<input id="pisPres" type="number" step="0.01" inputmode="decimal"></label><label>COFINS (%)<input id="cofPres" type="number" step="0.01" inputmode="decimal"></label></div>
         <div class="row2"><label>Presunção IRPJ (%)<input id="presIr" type="number" step="0.01" inputmode="decimal"></label><label>Presunção CSLL (%)<input id="presCs" type="number" step="0.01" inputmode="decimal"></label></div>
         <label class="ck"><input id="adicional" type="checkbox">Calcular adicional de IRPJ (10%)</label>
+      </div>
+      <div class="grupo" id="boxSn" hidden>
+        <p class="dica">Percentual de repartição dos tributos da faixa da empresa (Anexo I da LC 123/2006), usado para tirar do DAS o ICMS dos produtos com ST e o PIS/COFINS dos monofásicos.</p>
+        <div class="row2"><label>Parcela do ICMS no DAS (%)<input id="snIcms" type="number" step="0.01" min="0" inputmode="decimal"></label><label>Parcela do PIS + COFINS no DAS (%)<input id="snPc" type="number" step="0.01" min="0" inputmode="decimal"></label></div>
       </div>
       <button id="bPadrao">Voltar aos valores padrão</button>
     </div>
@@ -249,7 +254,7 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
     <p class="note" id="obs" hidden></p>
     <ul class="note" id="ncmAv" hidden></ul>
     <div class="scroll"><table class="stack" id="tIt">
-      <thead><tr><th>Produto</th><th>NCM</th><th>CFOP</th><th>CST ICMS</th><th>Qtd</th><th>Valor total</th><th>ICMS dest.</th><th>Crédito ICMS Simples</th><th>FCP</th><th>IPI</th><th>ICMS-ST</th><th>CST PIS</th><th>Crédito PIS/COF</th><th>ICMS venda %</th><th>PIS/COF venda</th><th>Margem %</th><th>Preço manual</th><th></th></tr></thead>
+      <thead><tr><th>Produto</th><th>NCM</th><th>CFOP</th><th>CST ICMS</th><th>Qtd</th><th>Valor total</th><th>ICMS dest.</th><th>Crédito ICMS Simples</th><th>FCP</th><th>IPI</th><th>ICMS-ST</th><th>CST PIS</th><th>Crédito PIS/COF</th><th>ICMS venda %</th><th>PIS/COF venda</th><th>Monofásico (Simples)</th><th>Margem %</th><th>Preço manual</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
   </details>
@@ -264,6 +269,7 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
       <li><b>Crédito de PIS/COFINS</b> (só Lucro Real): 1,65% + 7,6% sobre o valor de aquisição sem o ICMS destacado (Lei 14.592/2023), sem o ICMS-ST e sem o IPI (IN RFB 2.121/2022). O IPI continua fazendo parte do custo. Na importação, é marcado quando o fornecedor tributou (CST 01, 02, 03).</li>
       <li><b>PIS/COFINS na venda:</b> desmarcado quando o NCM tem alíquota zero pela Lei 10.925/2004, art. 1º (açúcar 1701.14.00 e 1701.99.00, café, óleos vegetais, carnes, peixes, farinha de trigo, manteiga, margarina, papel higiênico e outros definidos só pelo NCM), mesmo que o fornecedor tenha tributado; quando o fornecedor usou CST 04 a 09 (monofásico, alíquota zero, isenção, suspensão); ou, sem esse dado, quando o NCM é de higiene, perfumaria ou farmacêutico (Lei 10.147/2000). Leite, queijos e os casos que dependem de "Ex" da Tipi não são reconhecidos pelo NCM: o sistema avisa ou segue o CST do fornecedor. Produto com alíquota zero pelo NCM também fica sem crédito de PIS/COFINS na compra, mesmo que o fornecedor tenha tributado. Base sem o ICMS da venda (Tema 69 do STF).</li>
       <li><b>ICMS na venda:</b> em compra dentro do estado, a mesma alíquota + FCP do fornecedor. Em compra interestadual ou de fornecedor do Simples (a nota não traz a alíquota), o campo fica vazio para ser informado.</li>
+      <li><b>Simples Nacional:</b> a empresa não aproveita crédito de ICMS nem de PIS/COFINS na compra (LC 123/2006, art. 23), então o custo é o valor pago (com IPI e ICMS-ST). Na venda, o imposto é o DAS: preço × alíquota efetiva informada pelo contador. Do DAS sai a parcela do ICMS dos produtos com ST e a do PIS/COFINS dos marcados como monofásicos (art. 18, § 4º-A, I e II), pelos percentuais de repartição informados. IRPJ e CSLL já estão no DAS. Empresa que recolhe o ICMS fora do DAS (acima do sublimite) não está coberta.</li>
       <li><b>IRPJ/CSLL:</b> no Lucro Real, sobre o lucro de cada item (sem imposto quando há prejuízo); no total, sobre o lucro somado. No Presumido, presunção sobre a receita.</li>
       <li><b>IBS/CBS:</b> em 2026 não entram (ano de teste, informativos). <b>O cálculo vale para vendas até 31/12/2026:</b> a partir de 01/01/2027 a CBS substitui o PIS e a COFINS (LC 214/2025) e este sistema ainda não foi atualizado para ela.</li>
       <li>Não inclui despesas operacionais (folha, aluguel, energia) nem ICMS antecipado ou diferencial de alíquotas pagos à parte na compra de outro estado.</li>
@@ -281,8 +287,8 @@ footer{background:#48778B;color:#fff;padding:14px 0;font-size:13px;margin-top:44
 <script src="exemplo.js"></script>
 <script>
 {
-const PADRAO = { regime: 'real', tipo: 'markup', margem: 25, bonif: 'zero', credFcp: false, irReal: 34, pisReal: 1.65, cofReal: 7.6, pisPres: 0.65, cofPres: 3, presIr: 8, presCs: 12, adicional: true };
-const CAMPOS = ['regime', 'tipo', 'margem', 'bonif', 'credFcp', 'irReal', 'pisReal', 'cofReal', 'pisPres', 'cofPres', 'presIr', 'presCs', 'adicional'];
+const PADRAO = { regime: 'real', tipo: 'markup', margem: 25, bonif: 'zero', credFcp: false, irReal: 34, pisReal: 1.65, cofReal: 7.6, pisPres: 0.65, cofPres: 3, presIr: 8, presCs: 12, adicional: true, snAliq: '', snIcms: '', snPc: '' };
+const CAMPOS = ['regime', 'tipo', 'margem', 'bonif', 'credFcp', 'irReal', 'pisReal', 'cofReal', 'pisPres', 'cofPres', 'presIr', 'presCs', 'adicional', 'snAliq', 'snIcms', 'snPc'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n == null || !isFinite(n) ? '–' : (Calc.r2(n) === 0 ? 0 : Calc.r2(n)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -306,13 +312,13 @@ function cfgParaTela() {
   telaRegime();
 }
 function telaRegime() {
-  const real = S.cfg.regime === 'real';
-  $('boxReal').hidden = !real; $('boxPres').hidden = real;
+  const real = S.cfg.regime === 'real', sn = S.cfg.regime === 'sn';
+  $('boxReal').hidden = !real; $('boxPres').hidden = S.cfg.regime !== 'pres'; $('boxSn').hidden = !sn; $('boxSnAliq').hidden = !sn; $('boxFcp').hidden = sn;
   const m = Calc.num(S.cfg.margem) / 100;
   $('tipoTxt').textContent = {
     markup: `Exemplo: um produto que custa R$ 10,00 sai por R$ ${brl(10 * (1 + m))}. Os impostos da venda saem dessa diferença.`,
     margem: m < 1 ? `Exemplo: um produto que custa R$ 10,00 sai por R$ ${brl(10 / (1 - m))}. A margem é uma parte do preço de venda, e dela saem os impostos da venda.` : 'Nesta forma, a margem precisa ser menor que 100%.',
-    divisor: 'O preço já inclui os impostos da venda, e ainda sobra a margem escolhida (antes do imposto sobre o lucro).'
+    divisor: sn ? 'O preço já inclui o DAS, e ainda sobra a margem escolhida.' : 'O preço já inclui os impostos da venda, e ainda sobra a margem escolhida (antes do imposto sobre o lucro).'
   }[S.cfg.tipo];
 }
 
@@ -328,12 +334,12 @@ function renderItens() {
   const num = (it, f, step) => `<td class="n"><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" type="number" step="${step || '0.01'}" inputmode="decimal" value="${it[f] == null ? '' : esc(it[f])}"></td>`;
   const txt = (it, f, cls) => `<td class="${cls || ''}"><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" value="${esc(it[f])}"></td>`;
   const ck = (it, f) => `<td><input data-id="${esc(it.id)}" data-f="${f}" id="${esc(it.id)}-${f}" type="checkbox"${it[f] ? ' checked' : ''} aria-label="${f}"></td>`;
-  $('tIt').tBodies[0].innerHTML = S.itens.map(it => `<tr>${txt(it, 'xProd', 'd')}<td><input data-id="${esc(it.id)}" data-f="ncm" id="${esc(it.id)}-ncm" inputmode="numeric" maxlength="10" value="${esc(Calc.fmtNcm(it.ncm))}"></td>${txt(it, 'cfop')}${txt(it, 'cstIcms')}${num(it, 'q', '0.0001')}${num(it, 'vProd')}${num(it, 'vICMS')}${num(it, 'vCredICMSSN')}${num(it, 'vFCP')}${num(it, 'vIPI')}${num(it, 'vICMSST')}<td>${esc(it.pisCst || '–')}</td>${ck(it, 'pcCredito')}${num(it, 'icmsVenda')}${ck(it, 'pcVenda')}${num(it, 'margem', '0.1')}${num(it, 'precoManual')}<td><button data-del="${esc(it.id)}" aria-label="Excluir item">Excluir</button></td></tr>`).join('');
+  $('tIt').tBodies[0].innerHTML = S.itens.map(it => `<tr>${txt(it, 'xProd', 'd')}<td><input data-id="${esc(it.id)}" data-f="ncm" id="${esc(it.id)}-ncm" inputmode="numeric" maxlength="10" value="${esc(Calc.fmtNcm(it.ncm))}"></td>${txt(it, 'cfop')}${txt(it, 'cstIcms')}${num(it, 'q', '0.0001')}${num(it, 'vProd')}${num(it, 'vICMS')}${num(it, 'vCredICMSSN')}${num(it, 'vFCP')}${num(it, 'vIPI')}${num(it, 'vICMSST')}<td>${esc(it.pisCst || '–')}</td>${ck(it, 'pcCredito')}${num(it, 'icmsVenda')}${ck(it, 'pcVenda')}${ck(it, 'snMono')}${num(it, 'margem', '0.1')}${num(it, 'precoManual')}<td><button data-del="${esc(it.id)}" aria-label="Excluir item">Excluir</button></td></tr>`).join('');
 }
 
 function calcular() {
   const R = Calc.precificar(S.itens, S.cfg), t = R.tot;
-  const real = S.cfg.regime === 'real';
+  const real = S.cfg.regime === 'real', sn = S.cfg.regime === 'sn';
   document.body.classList.toggle('vazio', !S.itens.length);
 
   $('resumo').className = t.ll < 0 ? 'neg' : '';
@@ -355,7 +361,7 @@ function calcular() {
   $('kpis').innerHTML = k.map(([a, b, c]) => `<div class="kpi ${c || ''}"><span>${a}</span><strong>${esc(b)}</strong></div>`).join('');
 
   // Aviso único para os produtos sem o ICMS da venda (compra de outro estado ou de fornecedor do Simples)
-  const falta = S.itens.filter(it => Calc.num(it.q) > 0 && semIcms(it)).length;
+  const falta = sn ? 0 : S.itens.filter(it => Calc.num(it.q) > 0 && semIcms(it)).length;
   $('pend').hidden = !falta;
   $('pendDica').hidden = !(falta && $('icmsPend').value !== '' && Calc.num($('icmsPend').value) === S.cfg.icmsPend);
   $('pendTxt').textContent = falta === 1 ? 'Falta uma informação para calcular 1 produto.' : `Falta uma informação para calcular ${falta} produtos.`;
@@ -366,6 +372,7 @@ function calcular() {
     const ps = m.parcelas.map(p => `<div><span>${esc(p.rotulo)}${p.base != null ? ` (${brl(p.aliq)}% sobre R$ ${brl(p.base)})` : ''}</span><span>${brl(p.valor)}</span></div>`).join('');
     const un = m.bonifQ ? `${qtd(m.q)} unidades (${qtd(m.q - m.bonifQ)} compradas + ${qtd(m.bonifQ)} de bonificação)` : `${qtd(m.q)} ${m.q === 1 ? 'unidade' : 'unidades'}`;
     const ex = l.bonif ? `Para sugerir o preço, o sistema usa o custo que este produto teria se fosse comprado: R$ ${brl(l.cBase)} por unidade.`
+      : sn ? 'Empresa do Simples Nacional não recupera o ICMS nem o PIS/COFINS da compra (LC 123/2006, art. 23): o custo é o valor pago.'
       : temCred ? 'Crédito é o imposto da compra que a sua empresa recupera depois. Por isso ele diminui o custo.'
       : 'Este produto não tem imposto a recuperar na compra: o custo é o valor pago.';
     return `<tr class="conta${z}"><td colspan="9"><div class="mem"><p class="tt">Como chegamos ao custo de ${esc(l.nome)}</p>${ps}<div class="t"><span>Custo total</span><span>${brl(m.total)}</span></div><div><span>Dividido por ${un}: custo por unidade</span><span><b>${brl(l.cUn)}</b></span></div><p class="ex">${ex}</p></div></td></tr>`;
@@ -377,16 +384,17 @@ function calcular() {
     const mem = aberta ? conta(l, z) : '';
     if (l.preco == null) return `<tr class="${z}">${ini}<td colspan="6" class="pend"><span>${esc(l.aviso)}</span></td></tr>${mem}`;
     const neg = l.ll < 0 ? ' class="neg"' : '';
-    return `<tr class="${z}">${ini}<td><input class="pv" data-id="${esc(l.id)}" type="number" step="0.01" min="0" inputmode="decimal" value="${l.preco.toFixed(2)}" aria-label="Preço de venda de ${esc(l.nome)}"></td><td>${brl(l.icmsV + l.pcV)}</td><td>${brl(l.irUn)}</td><td${neg}>${brl(l.ll)}</td><td${neg}>${brl(l.ll * l.q)}</td><td${neg}>${pct(l.ll / l.preco * 100)}</td></tr>${mem}`;
+    return `<tr class="${z}">${ini}<td><input class="pv" data-id="${esc(l.id)}" type="number" step="0.01" min="0" inputmode="decimal" value="${l.preco.toFixed(2)}" aria-label="Preço de venda de ${esc(l.nome)}"></td><td>${brl(l.icmsV + l.pcV + l.dasV)}</td><td>${brl(l.irUn)}</td><td${neg}>${brl(l.ll)}</td><td${neg}>${brl(l.ll * l.q)}</td><td${neg}>${pct(l.ll / l.preco * 100)}</td></tr>${mem}`;
   }).join('');
   $('tRes').tFoot.innerHTML = R.linhas.length && !nada ? `<tr><td>Total</td><td></td><td>${brl(t.custo)}</td><td>${brl(t.receita)}</td><td>${brl(t.trib)}</td><td>${brl(t.ir)}</td><td></td><td${t.ll < 0 ? ' class="neg"' : ''}>${brl(t.ll)}</td><td>${t.receita ? pct(t.ll / t.receita * 100) : ''}</td></tr>` : '';
   $('resNota').textContent = !R.linhas.length ? '' : 'Quer testar outro preço? Digite na coluna "Preço de venda" e veja o lucro mudar. Apague o valor para voltar ao preço sugerido. Para entender um custo, clique em "ver a conta".'
-    + (t.prejuizo ? ' Em vermelho: produtos que dão prejuízo nesse preço.' : '') + (t.pendentes ? ' Produtos sem preço calculado ficam fora dos totais.' : '');
+    + (t.prejuizo ? ' Em vermelho: produtos que dão prejuízo nesse preço.' : '') + (t.pendentes ? ' Produtos sem preço calculado ficam fora dos totais.' : '')
+    + (sn && t.semSeg ? ` ${t.semSeg} produto(s) com ST ou monofásico estão com o DAS cheio: informe a parcela do ICMS e do PIS + COFINS em "Ajustes do contador".` : '');
   // Avisos do NCM para o contador (alíquota zero de PIS/COFINS pela Lei 10.925/2004)
-  const av = S.itens.map(it => [it.xProd, Calc.avisoNcm(it)]).filter(a => a[1]);
+  const av = S.itens.map(it => [it.xProd, Calc.avisoNcm(it, S.cfg.regime)]).filter(a => a[1]);
   $('ncmAv').hidden = !av.length;
   $('ncmAv').innerHTML = av.map(([n, t]) => `<li><b>${esc(n)}</b> – ${esc(t)}</li>`).join('');
-  $('pagoTxt').textContent = `Valor pago ao fornecedor (sem bonificação): R$ ${brl(t.pago)}. ` + (real ? 'IRPJ/CSLL por item sobre o lucro do item; no total, sobre o lucro somado (o prejuízo de um item abate o lucro dos outros).' : 'IRPJ/CSLL pela presunção sobre a receita.');
+  $('pagoTxt').textContent = `Valor pago ao fornecedor (sem bonificação): R$ ${brl(t.pago)}. ` + (sn ? 'Simples Nacional: o DAS incide sobre o preço de venda e já inclui IRPJ, CSLL, PIS, COFINS e ICMS; sai do DAS a parcela do ICMS dos produtos com ST e a do PIS/COFINS dos monofásicos (LC 123/2006, art. 18, § 4º-A).' : real ? 'IRPJ/CSLL por item sobre o lucro do item; no total, sobre o lucro somado (o prejuízo de um item abate o lucro dos outros).' : 'IRPJ/CSLL pela presunção sobre a receita.');
   S.R = R;
 }
 
@@ -412,7 +420,7 @@ function confirmar(btn, acao) {
 
 function carregar(d) {
   S.contas = new Set(); S.histId = null; // nota nova: o próximo "Salvar no histórico" cria uma entrada
-  S.info = d.info; S.itens = d.itens.map(it => ({ vCredICMSSN: 0, vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vIPI: 0, vICMSST: 0, vFCPST: 0, margem: '', precoManual: '', ...it }));
+  S.info = d.info; S.itens = d.itens.map(it => ({ snMono: Calc.monoSN(it), vCredICMSSN: 0, vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vIPI: 0, vICMSST: 0, vFCPST: 0, margem: '', precoManual: '', ...it }));
   $('icmsPend').value = S.cfg.icmsPend ?? ''; // última alíquota usada neste computador: só preenche o campo
   tudo();
 }
@@ -425,7 +433,7 @@ function start() {
   $('avisoCbs').hidden = new Date() < new Date(2027, 0, 1); // PIS/COFINS acabam em 31/12/2026 (LC 214/2025)
 
   CAMPOS.forEach(k => $(k).addEventListener('input', e => {
-    const el = e.target; S.cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Calc.num(el.value) : el.value;
+    const el = e.target; S.cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (/^sn/.test(k) && el.value === '' ? '' : Calc.num(el.value)) : el.value; // campos do Simples podem ficar vazios
     telaRegime(); guardar(); calcular();
   }));
   $('bPadrao').addEventListener('click', () => { S.cfg = { ...PADRAO }; cfgParaTela(); guardar(); calcular(); aviso('Valores padrão restaurados.'); });
@@ -477,7 +485,7 @@ function start() {
 
   // Passo 1
   $('bAdd').addEventListener('click', () => {
-    S.itens.push({ id: 'm' + Date.now(), xProd: 'NOVO PRODUTO', cfop: '5102', cstIcms: '000', q: 1, vProd: 0, vICMS: 0, vCredICMSSN: 0, vFCP: 0, vIPI: 0, vICMSST: 0, vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vFCPST: 0, pcCredito: true, pcVenda: true, icmsVenda: '', margem: '', precoManual: '' });
+    S.itens.push({ id: 'm' + Date.now(), xProd: 'NOVO PRODUTO', cfop: '5102', cstIcms: '000', q: 1, vProd: 0, vICMS: 0, vCredICMSSN: 0, vFCP: 0, vIPI: 0, vICMSST: 0, vDesc: 0, vFrete: 0, vSeg: 0, vOutro: 0, vFCPST: 0, pcCredito: true, pcVenda: true, snMono: false, icmsVenda: '', margem: '', precoManual: '' });
     if (!S.info) S.info = { nNF: '', emit: 'produtos digitados' };
     tudo(); $('dTec').open = true; irPara($('dTec'));
     aviso('Produto incluído. Preencha o nome, a quantidade e os valores na linha nova.');
@@ -540,9 +548,10 @@ function start() {
   $('bCopy').addEventListener('click', () => {
     const R = S.R; if (!R) return;
     const n = v => v == null ? '' : brl(v);
-    const linhas = [['Produto', 'Quantidade', 'Custo por unidade', 'Preço de venda', 'ICMS na venda', 'PIS/COFINS na venda', 'Imposto sobre o lucro', 'Lucro por unidade', 'Lucro total', '% de lucro'].join('\t')]
-      .concat(R.linhas.map(l => [l.nome + (l.bonif ? ' (BONIFICAÇÃO)' : ''), brl(l.q), n(l.cUn), n(l.preco), n(l.icmsV), n(l.pcV), n(l.irUn), n(l.ll), n(l.preco == null ? null : l.ll * l.q), l.preco ? brl(l.ll / l.preco * 100) : ''].join('\t')))
-      .concat([['TOTAL', '', brl(R.tot.custo), brl(R.tot.receita), '', brl(R.tot.trib), brl(R.tot.ir), '', brl(R.tot.ll), R.tot.receita ? brl(R.tot.ll / R.tot.receita * 100) : ''].join('\t')]);
+    const sn = S.cfg.regime === 'sn';
+    const linhas = [['Produto', 'Quantidade', 'Custo por unidade', 'Preço de venda', sn ? 'DAS (Simples Nacional)' : 'ICMS na venda', sn ? '' : 'PIS/COFINS na venda', 'Imposto sobre o lucro', 'Lucro por unidade', 'Lucro total', '% de lucro'].join('\t')]
+      .concat(R.linhas.map(l => [l.nome + (l.bonif ? ' (BONIFICAÇÃO)' : ''), brl(l.q), n(l.cUn), n(l.preco), n(sn ? l.dasV : l.icmsV), sn ? '' : n(l.pcV), n(l.irUn), n(l.ll), n(l.preco == null ? null : l.ll * l.q), l.preco ? brl(l.ll / l.preco * 100) : ''].join('\t')))
+      .concat([['TOTAL', '', brl(R.tot.custo), brl(R.tot.receita), sn ? brl(R.tot.trib) : '', sn ? '' : brl(R.tot.trib), brl(R.tot.ir), '', brl(R.tot.ll), R.tot.receita ? brl(R.tot.ll / R.tot.receita * 100) : ''].join('\t')]);
     navigator.clipboard.writeText(linhas.join('\n')).then(() => aviso('Copiado. Abra o Excel e cole (Ctrl+V).'), () => aviso('O navegador não deixou copiar. Selecione a tabela com o mouse e copie (Ctrl+C).'));
   });
 }

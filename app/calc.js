@@ -59,11 +59,22 @@
     const r = NCM_ZERO.find(x => x.p.some(p => n.startsWith(p)) && !(x.exc || []).includes(n));
     return r ? { certo: !r.cond, base: 'Lei 10.925/2004, art. 1º, ' + r.inc, nome: r.nome || '', cond: r.cond || '' } : null;
   }
+  // Simples Nacional: receita de produto monofásico de PIS/COFINS sai da parcela de PIS/COFINS do DAS
+  // (LC 123/2006, art. 18, § 4º-A, I). Sugestão na importação: CST do fornecedor 04 (monofásico, revenda
+  // a alíquota zero) ou 05 (substituição tributária) ou, sem CST, NCM de monofásico (Lei 10.147/2000).
+  // Fabricante que vende monofásico costuma usar CST 02: nesse caso o contador marca à mão.
+  function monoSN(it) {
+    const pis = String(it.pisCst || '').replace(/\D/g, '');
+    if (pis) return ['04', '05'].includes(pis.padStart(2, '0'));
+    return ncmMono(it.ncm);
+  }
+
   // Aviso para o contador sobre o PIS/COFINS de um item conforme o NCM ('' quando não há o que avisar)
-  function avisoNcm(it) {
+  function avisoNcm(it, regime) {
     const z = ncmZero(it.ncm), pis = String(it.pisCst || '').padStart(2, '0');
     if (!z || PIS_ZERO.includes(pis)) return ''; // o fornecedor já informou que não há PIS/COFINS
     const oque = 'NCM ' + fmtNcm(it.ncm) + (z.nome ? ' (' + z.nome + ')' : '');
+    if (regime === 'sn') return oque + ': tem alíquota zero de PIS/COFINS (' + z.base + ') no Lucro Real e no Presumido. No Simples Nacional o sistema mantém o PIS/COFINS dentro do DAS: confira se cabe segregar e, se for o caso, marque "Monofásico (Simples)".';
     if (!z.certo) return oque + ': pode ter alíquota zero de PIS/COFINS na venda (' + z.base + '), ' + z.cond + '. O sistema não alterou nada: confira e, se for o caso, desmarque "PIS/COF venda".';
     return oque + ': alíquota zero de PIS/COFINS na venda (' + z.base + '). O sistema tirou o PIS/COFINS da venda.'
       + (PIS_TRIB.includes(pis) ? ' O fornecedor tributou a nota (CST ' + pis + '), mas o sistema também tirou o crédito de PIS/COFINS da compra.' : '');
@@ -95,8 +106,10 @@
     const pago = bonif ? 0 : mercadoria;
     // Fornecedor do Simples Nacional: só o crédito destacado na nota (campo vCredICMSSN do XML
     // ou valor das observações, informado pelo usuário). Sem destaque, não há crédito.
-    const credSimples = ehSimples(it) ? num(it.vCredICMSSN) : 0;
-    const credIcms = st ? 0 : (CST_CRED.includes(cod(it)) ? num(it.vICMS) + (cfg.credFcp ? num(it.vFCP) : 0) : 0) + credSimples;
+    // Empresa do Simples Nacional não aproveita crédito de ICMS nem de PIS/COFINS na compra (LC 123/2006, art. 23).
+    const sn = cfg.regime === 'sn';
+    const credSimples = !sn && ehSimples(it) ? num(it.vCredICMSSN) : 0;
+    const credIcms = st || sn ? 0 : (CST_CRED.includes(cod(it)) ? num(it.vICMS) + (cfg.credFcp ? num(it.vFCP) : 0) : 0) + credSimples;
     const pisCredita = cfg.regime === 'real' && (it.pcCredito || (bonif && it.pcVenda));
     // Base do crédito de PIS/COFINS: aquisição sem ICMS-ST, sem o ICMS destacado (Lei 14.592/2023)
     // e sem o IPI (IN RFB 2.121/2022; decisão do responsável técnico em 17/12/2026).
@@ -151,39 +164,54 @@
   }
 
   function precificar(itens, cfg) {
-    const real = cfg.regime === 'real';
+    const real = cfg.regime === 'real', sn = cfg.regime === 'sn';
+    // Simples Nacional: alíquota efetiva do DAS e percentuais de repartição do ICMS e do PIS + COFINS,
+    // informados pelo contador (extrato do PGDAS-D / Anexo I da LC 123/2006). Nenhum valor é presumido.
+    const snAliq = num(cfg.snAliq) / 100, snIcms = num(cfg.snIcms) / 100, snPc = num(cfg.snPc) / 100;
+    let semSeg = 0; // itens com ST ou monofásicos sem o percentual de repartição informado
     const pcAliq = real ? (cfg.pisReal + cfg.cofReal) / 100 : (cfg.pisPres + cfg.cofPres) / 100;
     const irPres = real ? 0 : (cfg.presIr / 100 * (0.15 + (cfg.adicional ? 0.10 : 0)) + cfg.presCs / 100 * 0.09);
     const out = linhas(itens, cfg).map(l => {
       const it = l.it;
       const m = (it.margem === '' || it.margem == null ? cfg.margem : num(it.margem)) / 100;
-      const icms = it.icmsVenda == null || it.icmsVenda === '' ? null : num(it.icmsVenda) / 100;
-      const pc = it.pcVenda ? pcAliq : 0;
+      const icms = sn ? 0 : it.icmsVenda == null || it.icmsVenda === '' ? null : num(it.icmsVenda) / 100;
+      const pc = sn ? 0 : it.pcVenda ? pcAliq : 0;
+      // DAS do item: alíquota efetiva menos a parcela do ICMS (item com ST) e a do PIS/COFINS (monofásico),
+      // LC 123/2006, art. 18, § 4º-A, I e II
+      let das = 0;
+      if (sn) {
+        const segIcms = l.st, segPc = !!it.snMono;
+        if ((segIcms && !snIcms) || (segPc && !snPc)) semSeg++;
+        das = snAliq * (1 - (segIcms ? snIcms : 0) - (segPc ? snPc : 0));
+      }
       const cBase = l.reposicao / l.q; // base do preço por unidade
       const cUn = l.liquido / l.q;     // custo efetivo por unidade
       let preco = null, aviso = '';
-      if (icms == null) aviso = 'Informe a alíquota de ICMS na venda';
+      if (sn && !(snAliq > 0)) aviso = 'Informe a alíquota efetiva do DAS';
+      else if (icms == null) aviso = 'Informe a alíquota de ICMS na venda';
       else if (cfg.tipo === 'markup') preco = cBase * (1 + m);
       else if (cfg.tipo === 'margem') { preco = m < 1 ? cBase / (1 - m) : null; if (m >= 1) aviso = 'Margem de 100% ou mais: não existe preço que atenda'; }
-      else { const d = 1 - icms - pc * (1 - icms) - irPres - m; preco = d > 0 ? cBase / d : null; if (d <= 0) aviso = 'Tributos + margem passam de 100%'; }
+      else { const d = sn ? 1 - das - m : 1 - icms - pc * (1 - icms) - irPres - m; preco = d > 0 ? cBase / d : null; if (d <= 0) aviso = 'Tributos + margem passam de 100%'; }
       if (preco != null) preco = r2(preco);
       if (it.precoManual !== '' && it.precoManual != null && num(it.precoManual) > 0) preco = num(it.precoManual);
-      let icmsV = 0, pcV = 0, lai = 0;
+      let icmsV = 0, pcV = 0, dasV = 0, lai = 0;
       if (preco != null) {
         icmsV = preco * icms;
         pcV = (preco - icmsV) * pc; // ICMS fora da base (Tema 69 STF)
-        lai = preco - icmsV - pcV - cUn;
+        dasV = preco * das;         // Simples: DAS sobre a receita bruta
+        lai = preco - icmsV - pcV - dasV - cUn;
       }
-      const irUn = preco == null ? 0 : real ? Math.max(0, lai) * cfg.irReal / 100 : preco * irPres;
-      return { id: it.id, nome: it.xProd, bonif: l.bonif, bonifQ: l.bonifQ, st: l.st, q: l.q, cUn, cBase, preco, icmsV, pcV, lai, irUn, ll: lai - irUn, aviso,
+      // Simples: IRPJ e CSLL já estão dentro do DAS
+      const irUn = preco == null || sn ? 0 : real ? Math.max(0, lai) * cfg.irReal / 100 : preco * irPres;
+      return { id: it.id, nome: it.xProd, bonif: l.bonif, bonifQ: l.bonifQ, st: l.st, q: l.q, cUn, cBase, preco, icmsV, pcV, dasV, das, lai, irUn, ll: lai - irUn, aviso,
         credIcms: l.credIcms, credPis: l.credPis, pago: l.pago, mem: memoria(l) };
     });
     const ok = out.filter(o => o.preco != null);
     const sum = f => ok.reduce((s, o) => s + f(o) * o.q, 0);
-    const receita = sum(o => o.preco), custo = sum(o => o.cUn), trib = sum(o => o.icmsV + o.pcV), lai = sum(o => o.lai);
-    const ir = real ? Math.max(0, lai) * cfg.irReal / 100 : sum(o => o.irUn); // IR/CS sobre o lucro somado
+    const receita = sum(o => o.preco), custo = sum(o => o.cUn), trib = sum(o => o.icmsV + o.pcV + o.dasV), lai = sum(o => o.lai);
+    const ir = sn ? 0 : real ? Math.max(0, lai) * cfg.irReal / 100 : sum(o => o.irUn); // IR/CS sobre o lucro somado
     return { linhas: out, tot: { receita, custo, trib, ir, ll: lai - ir, lai, pago: out.reduce((s, o) => s + o.pago, 0),
-      prejuizo: ok.filter(o => o.ll < 0).length, pendentes: out.length - ok.length } };
+      prejuizo: ok.filter(o => o.ll < 0).length, pendentes: out.length - ok.length, semSeg } };
   }
 
   // Leitura do XML da NF-e (recebe um Document já parseado)
@@ -213,6 +241,7 @@
       // NCM com alíquota zero (Lei 10.925/2004): sem crédito de PIS/COFINS na compra, mesmo que o fornecedor
       // tenha tributado a nota (decisão do responsável técnico em 17/12/2026)
       const zero = (ncmZero(it.ncm) || {}).certo;
+      it.snMono = monoSN(it);
       it.pcCredito = !zero && (PIS_TRIB.includes(String(it.pisCst).padStart(2, '0')) || (!it.pisCst && s.pcVenda)); it.icmsVenda = s.icmsVenda; it.margem = ''; it.precoManual = ''; });
     return { info, itens };
   }
@@ -220,6 +249,6 @@
   // A observação da nota cita crédito de ICMS do Simples? (só avisa; não extrai valor do texto)
   const citaCreditoSimples = txt => /cr[eé]dito\s+(de|do)\s+icms|aproveitamento\s+d[eo]\s+cr[eé]dito|art(igo)?\.?\s*23\b.*123|\b123\s*\/\s*(20)?06/i.test(String(txt || ''));
 
-  const api = { precificar, lerXml, sugerir, custos, ehBonif, ehST, ehSimples, citaCreditoSimples, ncmZero, avisoNcm, fmtNcm, num, r2 };
+  const api = { precificar, lerXml, sugerir, custos, ehBonif, ehST, ehSimples, citaCreditoSimples, ncmZero, avisoNcm, monoSN, fmtNcm, num, r2 };
   if (typeof module !== 'undefined') module.exports = api; else root.Calc = api;
 })(this);

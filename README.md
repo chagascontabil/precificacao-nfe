@@ -32,7 +32,7 @@ Ou abra `app/index.html` direto no navegador.
 A tela foi feita para o cliente usar sozinho, no computador (no celular ela se adapta):
 
 1. **Envie a nota fiscal de compra.** A página abre em branco. Clique na área tracejada (ou arraste o arquivo) e escolha o XML da NF-e. "Ver um exemplo" carrega uma nota de demonstração (lucro líquido de R$ 192,10 com margem de 25%). Sem XML, dá para digitar os produtos.
-2. **Informe a empresa e a margem.** Regime de tributação (Lucro Real ou Presumido), margem desejada e como aplicá-la; cada forma mostra um exemplo com um produto de R$ 10,00. As alíquotas e demais parâmetros ficam recolhidos em "Ajustes do contador".
+2. **Informe a empresa e a margem.** Regime de tributação (Lucro Real, Presumido ou Simples Nacional), margem desejada e como aplicá-la; cada forma mostra um exemplo com um produto de R$ 10,00. As alíquotas e demais parâmetros ficam recolhidos em "Ajustes do contador".
 3. **Veja o preço e o lucro.** Uma frase resume o resultado; a tabela mostra, por produto, custo, preço de venda, impostos e lucro. O preço pode ser digitado na própria tabela para testar outro valor (apagar volta ao sugerido). Em vermelho, só o que dá prejuízo.
 
 Outros pontos da tela:
@@ -73,6 +73,8 @@ Endereço: https://chagascontabil.github.io/precificacao-nfe/
 | PIS/COFINS na venda | Desmarcado quando: (1) o NCM tem alíquota zero pela Lei 10.925/2004, art. 1º, nos incisos definidos só pelo NCM (V, IX, XIV, XV, XIX, XX, XXI, XXII, XXIII, XXIV, XXV, XXVII e XXVIII), mesmo que o fornecedor tenha tributado; (2) o CST do fornecedor é 04 a 09 (monofásico, alíquota zero etc.); ou (3) sem CST, o NCM é de higiene/perfumaria/farmacêutico (Lei 10.147/2000). Nos incisos que dependem de algo além do NCM (XVI e XXVI, "Ex 01" da Tipi; XVIII, massas, por causa do prazo do § 3º; frango em 0210.99.00; miudezas em 0206.80.00) o sistema só avisa. Leite, queijos e soro de leite (XI a XIII) não são reconhecidos pelo NCM. Produto com alíquota zero pelo NCM também fica sem crédito de PIS/COFINS na compra, mesmo que o fornecedor tenha tributado (decisão do responsável técnico em 17/12/2026). Base sem o ICMS da venda (Tema 69 STF). |
 | ICMS na venda | Compra interna: alíquota + FCP do fornecedor. Interestadual: em branco, o usuário informa. Item com ST: zero. |
 | Bonificação (CFOP x.910) | Custo zero (preço igual ao do produto comprado) ou diluída no produto igual. O ICMS destacado na bonificação é crédito. |
+| Empresa do Simples Nacional | Sem crédito de ICMS nem de PIS/COFINS na compra (LC 123/2006, art. 23): o custo é o valor pago, com IPI e ICMS-ST. Na venda, o imposto é o DAS = preço × alíquota efetiva, informada pelo contador (extrato do PGDAS-D). Sai do DAS a parcela do ICMS dos itens com ST e a do PIS + COFINS dos itens marcados como monofásicos (art. 18, § 4º-A, I e II), pelos percentuais de repartição informados em "Ajustes do contador". IRPJ e CSLL já estão no DAS (não há imposto sobre o lucro à parte). Não pede ICMS da venda. |
+| Monofásico no Simples | Sugerido na importação quando o fornecedor usou CST PIS 04 ou 05, ou, sem CST, pelo NCM de monofásico (Lei 10.147/2000). Coluna "Monofásico (Simples)" na tabela do contador. Fabricante que vende monofásico costuma usar CST 02: marcar à mão. |
 | IRPJ/CSLL | Lucro Real: % sobre o lucro (padrão 34%); no total, sobre o lucro somado. Presumido: presunção 8% IRPJ e 12% CSLL sobre a receita, com adicional opcional. |
 | IBS/CBS | Em 2026 não entram (ano de teste, informativo). **O cálculo vale para vendas até 31/12/2026**: a partir de 01/01/2027 a CBS substitui o PIS e a COFINS (LC 214/2025) e o sistema ainda não foi atualizado. A tela mostra um aviso a partir dessa data. |
 
@@ -117,13 +119,16 @@ As regras do cálculo foram relidas contra a legislação. Situação de cada po
 6. **Crédito na compra de produto com alíquota zero pelo NCM — resolvido em 17/12/2026.** Decisão do responsável técnico: retirar. Quando o NCM tem alíquota zero (Lei 10.925/2004) mas o fornecedor tributou a nota (CST 01 a 03), o sistema tira o PIS/COFINS da venda e também o crédito da compra, com aviso para o contador. Exemplo: açúcar de R$ 154,00 com R$ 18,48 de ICMS, 20 unidades: o custo por unidade passa de R$ 6,15 (com crédito) para R$ 6,78 (sem crédito). Nos casos em que o sistema só avisa ("Ex 01" da Tipi, massas etc.), nada é alterado.
 7. **Outras leis de alíquota zero.** Só a lista do art. 1º da Lei 10.925/2004 foi carregada (lida no texto do Planalto em 17/12/2026). Outras reduções a zero, como a do art. 28 da Lei 10.865/2004, não são reconhecidas pelo NCM: nesses casos vale o CST do fornecedor.
 
+8. **Simples Nacional — incluído em 17/12/2026, a conferir.** O sistema não traz a tabela do Anexo I da LC 123/2006: a alíquota efetiva e os percentuais de repartição do ICMS e do PIS + COFINS são informados pelo contador. Motivo: a tabela não pôde ser conferida na fonte oficial (o site do Planalto e o da Receita não abriram no ambiente de desenvolvimento), e a regra é não presumir alíquota. Próximo passo: conferir o Anexo I no Planalto e, se aprovado, calcular a alíquota efetiva e a repartição a partir da RBT12.
+9. **Alíquota zero (Lei 10.925/2004) no Simples.** O sistema mantém o PIS/COFINS no DAS para esses NCM e só avisa o contador; não presume que a alíquota zero permita segregar no Simples. Confirmar o entendimento.
+
 ## Limitações conhecidas
 
 - Não considera ICMS antecipado nem diferencial de alíquotas pagos à parte na compra de outro estado.
 
 - Desconto, frete, seguro, outras despesas e FCP-ST vêm do XML e entram no custo, mas não aparecem na tabela "Itens da nota" (não dá para conferir nem editar na tela).
 
-- Simples Nacional não está coberto.
+- Simples Nacional: só comércio (revenda de mercadorias). Não cobre empresa que recolhe o ICMS fora do DAS (acima do sublimite), indústria (Anexo II) nem serviços. A alíquota efetiva não é calculada pela RBT12: o contador informa a do PGDAS-D do mês.
 - Uma nota por vez; não há cadastro de empresas. O histórico existe, mas é local (só no navegador de quem salvou), sem login e sem cópia de segurança.
 - A classificação de PIS/COFINS depende do CST do fornecedor; conferir item a item.
 - Não inclui despesas operacionais.
