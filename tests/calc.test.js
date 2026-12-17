@@ -88,7 +88,12 @@ test('custo com desconto, frete e IPI', () => {
   assert.strictEqual(r2(pres.tot.pago), 99);     // 100 - 10 + 5 + 4
   assert.strictEqual(r2(pres.tot.custo), 81.9);  // 99,00 - 17,10 de ICMS
   const real = Calc.precificar([it], CFG);
-  assert.strictEqual(r2(real.tot.custo), 74.33); // 81,90 - (1,35 + 6,22) sobre a base de 81,90
+  // O IPI entra no custo, mas não na base do crédito de PIS/COFINS (regra de 17/12/2026):
+  // base = 100 - 10 + 5 - 17,10 = 77,90; crédito = 1,29 + 5,92 = 7,21; custo = 99,00 - 17,10 - 7,21
+  assert.strictEqual(r2(real.tot.custo), 74.69);
+  assert.strictEqual(r2(Calc.custos(it, CFG).credPis), 7.21);
+  // sem IPI na nota, nada muda: mesma base e mesmo crédito
+  assert.strictEqual(r2(Calc.custos(item({ q: 1, vDesc: 10, vFrete: 5, vICMS: 17.1 }), CFG).credPis), 7.21);
 });
 
 test('compra interestadual: ICMS na venda fica em branco até o usuário informar', () => {

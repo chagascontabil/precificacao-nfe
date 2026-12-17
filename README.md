@@ -66,7 +66,7 @@ Endereço: https://chagascontabil.github.io/precificacao-nfe/
 |---|---|
 | Crédito de ICMS | ICMS próprio destacado nos CST 00, 20, 51, 90. Item com ST (CST 10, 30, 60, 70; CSOSN 201, 202, 203, 500) não gera crédito, mesmo com ICMS próprio destacado: o custo é o valor do produto mais o ICMS-ST. FCP só se marcado. |
 | Fornecedor do Simples Nacional (CSOSN) | Só há crédito de ICMS quando vem destacado na nota: o sistema lê o campo próprio do XML (`vCredICMSSN`) e mostra as observações da nota; se o valor só estiver nas observações, o usuário informa em "Crédito ICMS Simples". Sem destaque, sem crédito. Com ST (CSOSN 201, 202, 203, 500), sem crédito. O ICMS na venda fica em branco para o usuário informar (a nota não traz a alíquota). |
-| Crédito de PIS/COFINS | Só Lucro Real: 1,65% + 7,6% sobre a aquisição sem o ICMS destacado (Lei 14.592/2023) e sem o ICMS-ST. Marcado quando o fornecedor usou CST PIS 01, 02 ou 03. |
+| Crédito de PIS/COFINS | Só Lucro Real: 1,65% + 7,6% sobre a aquisição sem o ICMS destacado (Lei 14.592/2023), sem o ICMS-ST e sem o IPI (IN RFB 2.121/2022). O IPI continua no custo do produto. Marcado quando o fornecedor usou CST PIS 01, 02 ou 03. |
 | PIS/COFINS na venda | Desmarcado com CST do fornecedor 04 a 09 (monofásico, alíquota zero etc.) ou, sem CST, NCM de higiene/perfumaria/farmacêutico (Lei 10.147/2000). Base sem o ICMS da venda (Tema 69 STF). |
 | ICMS na venda | Compra interna: alíquota + FCP do fornecedor. Interestadual: em branco, o usuário informa. Item com ST: zero. |
 | Bonificação (CFOP x.910) | Custo zero (preço igual ao do produto comprado) ou diluída no produto igual. O ICMS destacado na bonificação é crédito. |
@@ -104,10 +104,10 @@ Ponto a confirmar: apliquei ao Simples a mesma regra do item 1 — com ST (CSOSN
 
 ## Conferência com a legislação (17/12/2026)
 
-As regras do cálculo foram relidas contra a legislação. O que precisa de decisão do responsável técnico (nada disso foi alterado no cálculo):
+As regras do cálculo foram relidas contra a legislação. Situação de cada ponto (os itens 1 e 3 foram apresentados ao responsável técnico em 17/12/2026, que ficou ciente; os itens 4 e 5 seguem para conferência):
 
 1. **CBS em 2027.** PIS e COFINS deixam de existir em 01/01/2027 e entram a CBS e o IBS (LC 214/2025). Todo o tratamento de PIS/COFINS deste sistema (crédito na compra, débito na venda, monofásicos) vale só para vendas de 2026. Atualizar para a CBS exige definir alíquota, créditos e regimes diferenciados; nada foi presumido.
-2. **IPI na base do crédito de PIS/COFINS.** O cálculo inclui o IPI destacado na base do crédito (Lucro Real). A IN RFB 2.121/2022 (com a IN 2.152/2023) veda o crédito sobre o IPI incidente na venda pelo fornecedor, e há tema repetitivo no STJ (Tema 1373) sobre o assunto. Confirmar se o IPI deve sair da base.
+2. **IPI na base do crédito de PIS/COFINS — resolvido em 17/12/2026.** Decisão do responsável técnico: retirar. O cálculo incluía o IPI destacado na base do crédito (Lucro Real); agora o IPI fica só no custo do produto (IN RFB 2.121/2022, com a IN 2.152/2023). Exemplo: item de R$ 100,00 com R$ 10,00 de desconto, R$ 5,00 de frete, R$ 4,00 de IPI e R$ 17,10 de ICMS tinha crédito de R$ 7,57 e passa a ter R$ 7,21. A nota de validação não tem IPI, então seus resultados não mudam.
 3. **Lucro Presumido acima de R$ 5 milhões por ano.** A LC 224/2025 acrescenta 10% aos percentuais de presunção de IRPJ e CSLL sobre a receita que passar desse limite (de 8% para 8,8% e de 12% para 13,2% no comércio). O sistema usa 8% e 12% por padrão; para empresa acima do limite, ajustar em "Ajustes do contador".
 4. **Monofásicos pelo NCM.** Quando a nota não traz o CST de PIS/COFINS, o sistema usa uma lista de NCM (Lei 10.147/2000) mais ampla que a lei na posição 3401 (a lei cita só 3401.11.90 e 3401.20.10). Conferir item a item nesses casos.
 5. **Bonificação.** O sistema não trata a bonificação recebida como receita tributável de PIS/COFINS (ponto controvertido).

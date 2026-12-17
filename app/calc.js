@@ -52,8 +52,10 @@
     const credSimples = ehSimples(it) ? num(it.vCredICMSSN) : 0;
     const credIcms = st ? 0 : (CST_CRED.includes(cod(it)) ? num(it.vICMS) + (cfg.credFcp ? num(it.vFCP) : 0) : 0) + credSimples;
     const pisCredita = cfg.regime === 'real' && (it.pcCredito || (bonif && it.pcVenda));
-    // Base do crédito de PIS/COFINS: aquisição sem ICMS-ST e sem o ICMS destacado (Lei 14.592/2023)
-    const baseCred = Math.max(0, vProd - vDesc + vFrete + vSeg + vOutro + vIPI - num(it.vICMS));
+    // Base do crédito de PIS/COFINS: aquisição sem ICMS-ST, sem o ICMS destacado (Lei 14.592/2023)
+    // e sem o IPI (IN RFB 2.121/2022; decisão do responsável técnico em 17/12/2026).
+    // O IPI continua no custo do produto; só não entra na base do crédito.
+    const baseCred = Math.max(0, vProd - vDesc + vFrete + vSeg + vOutro - num(it.vICMS));
     const credPisR = pisCredita ? r2(baseCred * cfg.pisReal / 100) + r2(baseCred * cfg.cofReal / 100) : 0;
     const credPis = bonif ? 0 : credPisR;
     const liquido = pago - credIcms - credPis;          // custo efetivo
